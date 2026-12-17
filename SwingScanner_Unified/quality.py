@@ -101,9 +101,9 @@ def blockers(x,base=None,passed=False,volume=True):
 
 def continuation(g,at):
     # Observe leaders separately. Never change the strict signal or paper ledger.
-    stamp=min(at,at.normalize()+pd.Timedelta(hours=15))
+    stamp=min(at,at.replace(hour=15,minute=0,second=0,microsecond=0))
     h=g.loc[:stamp].tail(5)
-    if len(h)!=5 or h.index[-1]!=stamp or stamp.strftime('%H:%M')<'11:15' or stamp-h.index[0]!=pd.Timedelta(hours=1):
+    if len(h)!=5 or h.index[-1]!=stamp or stamp.strftime('%H:%M')<'11:15' or stamp.value-h.index[0].value!=3600_000_000_000:
         return {}
     x=h.iloc[-1]
     if not (h.ready.all() and x.rs>=85 and x.gain>=1 and x.clv>=75 and

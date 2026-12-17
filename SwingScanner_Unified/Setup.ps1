@@ -43,18 +43,28 @@ $settings=New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatter
 Register-ScheduledTask -TaskName $task -Principal $who -Trigger @($week,$login) -Action $action -Settings $settings -Force | Out-Null
 New-Item -ItemType File -Path "$Root\scheduled.flag" -Force | Out-Null
 Get-ScheduledTaskInfo -TaskName $task | Select-Object TaskName,NextRunTime | Format-List
-Start-Process wscript.exe -ArgumentList ('"{0}\Start.vbs" install' -f $Root) -WorkingDirectory $Root
-Write-Host 'Starting SwingScanner. Checking the updated service...'
+Start-Process wscript.exe -ArgumentList ('"{0}\Start.vbs" shortcuts' -f $Root) -WorkingDirectory $Root
+$tag=Get-Date -Format 'yyyyMMdd-HHmmss'
+$out=Join-Path $Root "startup-$tag.log"
+$errlog=Join-Path $Root "startup-$tag-error.log"
+$proc=Start-Process -FilePath $python -ArgumentList '-X utf8 -u SwingScanner.py --install' -WorkingDirectory $Root -WindowStyle Hidden -RedirectStandardOutput $out -RedirectStandardError $errlog -PassThru
+Write-Host 'Starting SwingScanner on port 5017. Waiting for the updated service...'
 $ok=$false
-for($i=0;$i -lt 45;$i++){
+for($i=0;$i -lt 175;$i++){
     Start-Sleep -Seconds 1
     try {
-        $info=Invoke-RestMethod 'http://127.0.0.1:5017/automation' -TimeoutSec 2
-        if($info.version -eq 'swing-3'){
-            Write-Host "Scanner ready. Discord configured = $($info.discord)" -ForegroundColor Green
+        $info=Invoke-RestMethod 'http://127.0.0.1:5017/automation' -TimeoutSec 2 -DisableKeepAlive
+        if($info.version -eq 'swing-3.1' -and $info.started){
+            Write-Host "Scanner ready. PID $($info.pid). Discord configured = $($info.discord)" -ForegroundColor Green
             $ok=$true
             break
         }
     } catch {}
+    if($proc.HasExited){break}
+    if($i%20 -eq 19){Write-Host "Waiting for the local service. See $out"}
 }
-if(!$ok){throw "Startup not confirmed. Check $Root\startup.log"}
+if(!$ok){
+    Get-Content -LiteralPath $out,$errlog -Tail 15 -ErrorAction SilentlyContinue
+    Get-NetTCPConnection -LocalPort 5017 -State Listen -ErrorAction SilentlyContinue | Select-Object LocalPort,OwningProcess
+    throw "Scanner startup not confirmed. Diagnostic files $out and $errlog"
+}

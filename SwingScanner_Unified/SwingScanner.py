@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         if self.path=='/automation':
-            return self.reply(json.dumps(dict(version='swing-3',discord=bool(HOOK))).encode(),'application/json')
+            return self.reply(json.dumps(dict(version=single.VERSION,discord=bool(HOOK),started=started.is_set(),pid=os.getpid())).encode(),'application/json')
         if self.path=='/health':
             self.reply(b'SwingScanner-5017-Unified','text/plain')
         elif self.path=='/presence':
@@ -295,11 +295,8 @@ class Handler(BaseHTTPRequestHandler):
 if __name__=='__main__':
     chart='--chart' in sys.argv
     if '--install' in sys.argv:single.upgrade()
-    try:
-        server=single.Server(('127.0.0.1',5017),Handler)
-    except OSError:
-        single.reuse(chart)
-    else:
+    server=single.bind_dashboard(Handler,chart,'--install' in sys.argv)
+    if server is not None:
         with server:
             print('SwingScanner ready',URL,flush=True)
             if not chart:

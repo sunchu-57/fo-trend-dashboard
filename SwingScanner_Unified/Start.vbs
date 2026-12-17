@@ -20,6 +20,9 @@ For Each name In Array("SwingScanner","NSE Chart")
  link.Save
 Next
 On Error GoTo 0
+If WScript.Arguments.Count>0 Then
+ If WScript.Arguments(0)="shortcuts" Then WScript.Quit 0
+End If
 rc=sh.Run("cmd.exe /d /c Start.cmd " & arg & " >> startup.log 2>&1",0,True)
 If rc<>0 Then
  MsgBox "SwingScanner could not start. See the end of startup.log.",48,"SwingScanner"

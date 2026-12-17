@@ -63,3 +63,23 @@ class SwingWatch(unittest.TestCase):
         from quality import continuation
         self.assertEqual(continuation(pd.DataFrame(index=pd.date_range('2026-12-17',periods=3)),
                                       pd.Timestamp('2026-12-17 15:00')), {})
+
+class Startup(unittest.TestCase):
+    @patch('single.time.sleep')
+    @patch('single.local')
+    @patch('single.Server')
+    def test_release_wait(self,server,local,sleep):
+        import single,errno
+        server.side_effect=[OSError(errno.EADDRINUSE,'busy'),'ready']
+        local.return_value.__enter__.return_value.get.side_effect=single.requests.ConnectionError()
+        self.assertEqual(single.bind_dashboard(None,False,True),'ready')
+        sleep.assert_called_once()
+    @patch('single.local')
+    @patch('single.Server')
+    def test_leave_other_service(self,server,local):
+        import single,errno
+        server.side_effect=OSError(errno.EADDRINUSE,'busy')
+        s=local.return_value.__enter__.return_value
+        s.get.return_value.text='different service'
+        with self.assertRaises(RuntimeError):single.bind_dashboard(None,False,True)
+        s.post.assert_not_called()
