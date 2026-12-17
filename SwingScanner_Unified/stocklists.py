@@ -23,7 +23,7 @@ def levels(f,day):
     return out
 
 def passes(side,p,op,level,year):
-    return p>=.90*year and ((side=='Long' and op=='O=L' and p>level) or
+    return round(p*100)*5>=round(year*100)*4 and ((side=='Long' and op=='O=L' and p>level) or
                              (side=='Short' and op=='O=H' and p<level))
 
 def scan(history,frames,prior,board,t,total):

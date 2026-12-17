@@ -210,7 +210,7 @@ class StockLists(unittest.TestCase):
         self.assertFalse(passes('Long',95,'Near low',94,100))
         self.assertFalse(passes('Long',95,'O=L',95,100))
         self.assertTrue(passes('Short',93,'O=H',94,100))
-        self.assertFalse(passes('Short',89,'O=H',94,100))
+        self.assertTrue(passes('Short',89,'O=H',94,100))
     def test_prior_level(self):
         from stocklists import levels
         ix=pd.bdate_range('2025-12-18','2026-12-17',tz='Asia/Kolkata')
@@ -227,3 +227,9 @@ class StockLists(unittest.TestCase):
         self.assertEqual(levels(h,ix[-1])['Long'],101.)
         h.iloc[-2]=[103.,99.,100.]
         self.assertEqual(levels(h,ix[-1])['Long'],105.)
+    def test_twenty_percent_inclusive(self):
+        from stocklists import passes
+        for side,opening,level in [('Long','O=L',75),('Short','O=H',95)]:
+            self.assertTrue(passes(side,80,opening,level,100))
+            self.assertFalse(passes(side,79.99,opening,level,100))
+            self.assertTrue(passes(side,85,opening,level,100))

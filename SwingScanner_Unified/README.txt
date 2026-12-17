@@ -15,7 +15,7 @@ The previous trading session provides daily direction for intraday screening.
 After 15:40 IST the closing swing list uses the latest completed daily history.
 The first year of prices may be incomplete for recent listings. Require at
 least 220 bars over 350 days and 80% coverage. All lists require a price
-within 10% of the 52-week high and a held break of 20-session resistance
+within 20% of the 52-week high and a held break of 20-session resistance
 or support. A breakout in the last five sessions can still qualify.
 Longs require exact Open=Low. Shorts require exact Open=High.
 Bearish swings are not long BTST signals. No broker orders.
