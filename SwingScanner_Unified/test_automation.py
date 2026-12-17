@@ -113,8 +113,8 @@ class Intraday15(unittest.TestCase):
         from types import SimpleNamespace as Bar
         t=pd.Timestamp('2026-12-17 10:00',tz='Asia/Kolkata')
         self.m=Bar(Index=t-pd.Timedelta(minutes=30),h=104,l=98)
-        self.p=Bar(Index=t-pd.Timedelta(minutes=15),h=103,l=101,fast15=100,dayHigh=104,dayLow=98,ready=True)
-        self.x=Bar(Index=t,ready=True,o=102,price=105,openRule='O=L',rs=90,rv=1.3)
+        self.p=Bar(Index=t-pd.Timedelta(minutes=15),h=103,l=101,fast15=100,dayHigh=104,dayLow=98,ready=True,rs=80,rv=1.0)
+        self.x=Bar(Index=t,ready=True,o=102,price=105,openRule='O=L',rs=90,rv=1.5)
     def hit(self):
         import intraday
         return intraday.entry(self.x,self.p,self.m,dict(end='10:00',atr=1,rv=1))
@@ -125,6 +125,7 @@ class Intraday15(unittest.TestCase):
     def test_short(self):
         self.p.fast15=104
         self.x.price=97
+        self.x.rs=self.p.rs=20
         self.x.openRule='O=H'
         self.assertEqual(self.hit()['status'],'SELL')
         self.x.price=98
@@ -148,4 +149,27 @@ class Intraday15(unittest.TestCase):
         self.assertIsNone(self.hit())
     def test_coverage(self):
         self.x.ready=False
+        self.assertIsNone(self.hit())
+    def test_sustained_rank(self):
+        self.p.rs=79.99
+        self.assertIsNone(self.hit())
+        self.p.rs,self.x.rs=95,79
+        self.assertIsNone(self.hit())
+    def test_short_rank(self):
+        self.p.fast15=104
+        self.x.price=97
+        self.x.openRule='O=H'
+        self.x.rs,self.p.rs=10,20.01
+        self.assertIsNone(self.hit())
+        self.x.rs,self.p.rs=21,10
+        self.assertIsNone(self.hit())
+    def test_setup_volume(self):
+        self.p.rv=.99
+        self.x.rv=5
+        self.assertIsNone(self.hit())
+    def test_breakout_volume(self):
+        self.x.rv=1.49
+        self.assertIsNone(self.hit())
+    def test_missing_metric(self):
+        self.p.rs=float('nan')
         self.assertIsNone(self.hit())

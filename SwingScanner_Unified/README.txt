@@ -89,12 +89,14 @@ at the same time over 3 to 4 prior valid sessions. Click Swing watch or search
 a ticker on BTST + Swing for exclusions. Watch names never create orders, alerts
 or simulated entries. Strict BTST and Discord rules are unchanged.
 
-INTRADAY 15m (3.3)
+INTRADAY 15m (3.4)
 Use three consecutive completed 15m candles in one session. The middle
 candle must be inside or narrower than the first. Its entire range must
 be strictly above its EMA5 for a long or below for a short. Either colour
 is allowed. The last candle must close green above both the middle high
 and earlier day high with Open=Low, or red below both lows with Open=High.
-RS and volume are context only for these entries. First possible 10:00,
+On the setup and breakout candles RS must stay >=80 for longs or <=20
+for shorts. Volume must reach 1x on setup and 1.5x on breakout, each
+against its preceding 20 completed 15m bars. First possible 10:00,
 last 14:45 IST. One per stock daily. Existing events remain in the ledger.
 5m ATR stops, 5m exits and next-bar paper fills continue as before.

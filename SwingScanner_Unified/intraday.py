@@ -30,7 +30,7 @@ def read(frame,day):
 
 def entry(x,prev,mother,b):
     """Use consecutive, completed intraday 15m bars. Five minutes supplies risk only."""
-    if not ('09:45'<=b['end']<='14:45') or not prev or not x.ready or not prev.ready:return
+    if not ('10:00'<=b['end']<='14:45') or not prev or not x.ready or not prev.ready:return
     if x.Index-prev.Index!=pd.Timedelta(minutes=15):return
     a=b['atr']
     if not a or not math.isfinite(a) or a<=0:return
@@ -50,13 +50,17 @@ def entry(x,prev,mother,b):
         elif contract: setups.append('Contraction')
         if untouched: setups.append('Above EMA5' if d==1 else 'Below EMA5')
         if len(setups)!=2:continue
+        if not all(math.isfinite(v) for v in (prev.rs,x.rs,prev.rv,x.rv)):continue
+        if d==1 and min(prev.rs,x.rs)<80:continue
+        if d==-1 and max(prev.rs,x.rs)>20:continue
+        if prev.rv<1 or x.rv<1.5:continue
         stop=round(p-d*a,2)
         if stop<=0 or d*(p-stop)<=0:continue
         return dict(status=label,price=p,sl=stop,rs=round(x.rs,2),
             volume=round(b['rv'],2),vol15=round(x.rv,2),level=line,
             reason=' + '.join(setups),opening=rule,prior=prior,
             setupTime=prev.Index.strftime('%H:%M'),setupEMA=round(prev.fast15,4),
-            benchmark='15m')
+            benchmark='15m',setupRS=round(prev.rs,2),setupRV=round(prev.rv,2))
 
 def exit_reason(e,b,prev):
     d=1 if e['status']=='BUY' else -1
