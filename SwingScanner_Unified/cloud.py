@@ -34,6 +34,13 @@ def report(s):
         for r in leaders:
             name=re.sub(r'[^A-Z0-9&.-]','',r['symbol'])
             out.append(f"| {name} | {r['swingPrice']:.2f} | {r['swingRS']:.1f} | {r['sessionVolume']:.2f} | {r['status']} |")
+    for prefix,label in [('late','15:15 watch'),('final','15:30 review')]:
+        if s['bar']<label[:5]:continue
+        hits=[r for r in s['rows'] if r.get(prefix+'Pass') and r.get(prefix+'Opening')=='O=L']
+        out.extend(['','## '+label+' IST · O=L · observations only','Volume relative to same interval. Buyer identity unknown.'])
+        if not hits:out.append('No matches.')
+        for r in sorted(hits,key=lambda r:-r[prefix+'RS']):
+            out.append(f"- {r['symbol']} · ₹{r[prefix+'Price']:.2f} · RS {r[prefix+'RS']:.1f} · {r[prefix+'Vol']:.2f}×")
     return '\n'.join(out)+'\n'
 
 def run():

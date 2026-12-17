@@ -83,3 +83,27 @@ class Startup(unittest.TestCase):
         s.get.return_value.text='different service'
         with self.assertRaises(RuntimeError):single.bind_dashboard(None,False,True)
         s.post.assert_not_called()
+
+class LateCandle(unittest.TestCase):
+    def setUp(self):
+        self.t=pd.Timestamp('2026-12-17 15:15',tz='Asia/Kolkata')
+        self.g=pd.DataFrame(dict(h=[102,105],l=100,o=101,price=104,ready=True,
+            shape=.8,clv=90,vwap=101,ema23=100,rising=True,slotRV=2,slotBase=100,
+            rs=88,vol=200,openRule='O=L'),index=[self.t-pd.Timedelta(minutes=15),self.t])
+    def check(self):
+        from quality import late_bar
+        return late_bar(self.g,self.t,15,'late')['latePass']
+    def test_time(self):
+        from quality import late_bar
+        self.assertTrue(self.check())
+        self.assertEqual(late_bar(self.g,self.t,30,'final'),{})
+    def test_red(self):
+        self.g['o']=105
+        self.assertFalse(self.check())
+    def test_volume(self):
+        for v in [float('nan'),1.49]:
+            self.g['slotRV']=v
+            self.assertFalse(self.check())
+    def test_high(self):
+        self.g['h']=105
+        self.assertFalse(self.check())
