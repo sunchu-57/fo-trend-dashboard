@@ -1,4 +1,4 @@
-"""Closed five-minute breakout references, with previous completed 15m context."""
+"""Completed 15m price breakouts with five-minute exit monitoring."""
 import csv,io,json,math
 from collections import defaultdict
 import pandas as pd
@@ -28,27 +28,35 @@ def read(frame,day):
         rows.append(b)
     return rows
 
-def entry(b,prev,context):
-    p=b['Close']; a=b['atr']
-    try:
-        op,lo,hi=(round(float(b[k]),2) for k in ('opening','lo','hi'))
-    except (KeyError,TypeError,ValueError):return
-    if not (0<lo<hi and lo<=op<=hi):return
-    if not a or a<=0 or b['rv']<1.25 or context['vol']<1 or abs(p-b['e9'])>2*a:return
-    if not '09:35'<=b['end']<='14:45':return
-    for d,label in ((1,'BUY'),(-1,'SELL')):
-        if op!=(lo if d==1 else hi):continue
-        line=b['top'] if d==1 else b['bottom']
-        if (context['bias']!=('Bullish' if d==1 else 'Bearish') or
-            (context['rs']<80 if d==1 else context['rs']>20)):continue
-        if not (d*(p-line)>0 and d*(p-b['opening'])>0 and d*(p-b['vw'])>0 and
-                d*(p-b['e5'])>0 and d*(b['e5']-b['e9'])>0 and d*(b['e9']-prev['e9'])>0):continue
+def entry(x,prev,mother,b):
+    """Use consecutive, completed intraday 15m bars. Five minutes supplies risk only."""
+    if not ('09:45'<=b['end']<='14:45') or not prev or not x.ready or not prev.ready:return
+    if x.Index-prev.Index!=pd.Timedelta(minutes=15):return
+    a=b['atr']
+    if not a or not math.isfinite(a) or a<=0:return
+    p=round(x.price,2)
+    inside=contract=False
+    if mother is not None and prev.Index-mother.Index==pd.Timedelta(minutes=15):
+        inside=prev.h<=mother.h and prev.l>=mother.l and (prev.h<mother.h or prev.l>mother.l)
+        contract=round(prev.h-prev.l,2)<round(mother.h-mother.l,2)
+    for d,label,rule in [(1,'BUY','O=L'),(-1,'SELL','O=H')]:
+        if x.openRule!=rule or d*(p-round(x.o,2))<=0:continue
+        line=prev.dayHigh if d==1 else prev.dayLow
+        prior=round(prev.h if d==1 else prev.l,2)
+        if d*(p-line)<=0 or d*(p-prior)<=0:continue
+        untouched=(prev.l>prev.fast15 if d==1 else prev.h<prev.fast15)
+        setups=[]
+        if inside: setups.append('Inside')
+        elif contract: setups.append('Contraction')
+        if untouched: setups.append('Above EMA5' if d==1 else 'Below EMA5')
+        if len(setups)!=2:continue
         stop=round(p-d*a,2)
-        if d*(p-stop)<=0:continue
-        return dict(status=label,price=round(p,2),sl=stop,rs=round(context['rs'],2),
-            volume=round(b['rv'],2),vol15=round(context['vol'],2),level=round(line,2),
-            reason='Above prior 3 highs' if d==1 else 'Below prior 3 lows',
-            opening='O=L' if round(b['opening'],2)==round(b['lo'],2) else 'O=H' if round(b['opening'],2)==round(b['hi'],2) else 'Neither')
+        if stop<=0 or d*(p-stop)<=0:continue
+        return dict(status=label,price=p,sl=stop,rs=round(x.rs,2),
+            volume=round(b['rv'],2),vol15=round(x.rv,2),level=line,
+            reason=' + '.join(setups),opening=rule,prior=prior,
+            setupTime=prev.Index.strftime('%H:%M'),setupEMA=round(prev.fast15,4),
+            benchmark='15m')
 
 def exit_reason(e,b,prev):
     d=1 if e['status']=='BUY' else -1
@@ -62,8 +70,12 @@ def compute(frames,rows,day,total,cutoff,fresh,folder):
     # Each historical decision uses its own observed universe and rank.
     from quality import rank
     z=rank([f.loc[day:day] for f in frames.values()],total)
-    contexts={(x.symbol,x.Index):dict(vol=x.rv,bias=x.bias15,rs=x.rs)
-              for x in z[z.ready].itertuples()}
+    contexts={}
+    for sym,group in z.groupby('symbol'):
+        mother=previous=None
+        for x in group.sort_index().itertuples():
+            contexts[sym,x.Index]=(x,previous,mother)
+            mother,previous=previous,x
     counts=defaultdict(int)
     series={}
     for sym,f in frames.items():
@@ -85,9 +97,9 @@ def compute(frames,rows,day,total,cutoff,fresh,folder):
                 if b['end']>e['changed'] and not e.get('closed'):
                     why=exit_reason(e,b,prev)
                     if why:e.update(closed=b['end'],exitPrice=round(b['Close'],2),exitReason=why)
-            elif prev and counts[t]>=total*.8 and counts[t.floor('15min')]>=total*.8:
-                context=contexts.get((sym,t.floor('15min')),{})
-                hit=entry(b,prev,context) if 'rs' in context else None
+            elif prev and t.minute%15==0 and counts[t]>=total*.8:
+                context=contexts.get((sym,t))
+                hit=entry(*context,b) if context else None
                 if hit:
                     e=book[sym]=dict(**hit,symbol=sym,day=day,changed=b['end'],closed='',exitPrice=None,exitReason='',
                         source='Observed' if t==cutoff and fresh else 'Replay')
@@ -98,11 +110,11 @@ def compute(frames,rows,day,total,cutoff,fresh,folder):
         bars=series.get(sym,[])
         last=bars[-1] if bars else None
         state='Closed' if e['closed'] else 'Tracking' if last and last['stamp']==cutoff and fresh else 'Review'
-        events.append(dict(e,position=state,asof=last['end'] if last else '',mark=round(last['Close'],2) if last else None))
+        events.append(dict({'benchmark':'Legacy 5m'},**e,position=state,asof=last['end'] if last else '',mark=round(last['Close'],2) if last else None))
     events.sort(key=lambda e:e['changed'],reverse=True)
     if events:
         buf=io.StringIO()
-        w=csv.DictWriter(buf,fieldnames=events[0].keys())
+        w=csv.DictWriter(buf,fieldnames=list(dict.fromkeys(k for row in events for k in row)))
         w.writeheader();w.writerows(events)
         paper.write(paper.DIR/(day+'-Intraday.csv'),'\ufeff'+buf.getvalue())
     return events,charts

@@ -10,7 +10,7 @@ If another application owns that port, the launcher reports a conflict.
 
 Scanner
 Click a stock in a results table to inspect scanner markers. Use the signal log
-and 5-minute intraday tabs for scanner events. Candle references are not fills.
+and 15-minute intraday tabs for scanner events. Candle references are not fills.
 The 1-minute quotes are informational. Decisions use completed 5m and 15m bars.
 The scanner checks coverage at 80% and labels delayed readings. Check the date
 and candle time before interpreting results. Yahoo can delay or omit quotes.
@@ -79,3 +79,22 @@ through 15:15, and stops by 15:20 IST under normal conditions. Delays, blocked
 Yahoo access or missed jobs can leave gaps. Always check the date and time.
 One scheduled job per session. Avoid manual runs in the same session because
 the hosted deduplication ledger lives only for the duration of the runner.
+
+BTST + SWING
+The dashboard includes a separate top-five continuation watchlist from 11:15
+to 15:00. Screening uses only closed bars. After 15:00 watch levels stay fixed
+while the trend continues to update. Missing or invalid quotes are excluded.
+Compare 15m candle volume with cumulative session volume relative to the median
+at the same time over 3 to 4 prior valid sessions. Click Swing watch or search
+a ticker on BTST + Swing for exclusions. Watch names never create orders, alerts
+or simulated entries. Strict BTST and Discord rules are unchanged.
+
+INTRADAY 15m (3.3)
+Use three consecutive completed 15m candles in one session. The middle
+candle must be inside or narrower than the first. Its entire range must
+be strictly above its EMA5 for a long or below for a short. Either colour
+is allowed. The last candle must close green above both the middle high
+and earlier day high with Open=Low, or red below both lows with Open=High.
+RS and volume are context only for these entries. First possible 10:00,
+last 14:45 IST. One per stock daily. Existing events remain in the ledger.
+5m ATR stops, 5m exits and next-bar paper fills continue as before.

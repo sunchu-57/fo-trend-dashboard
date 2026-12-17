@@ -107,3 +107,45 @@ class LateCandle(unittest.TestCase):
     def test_high(self):
         self.g['h']=105
         self.assertFalse(self.check())
+
+class Intraday15(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace as Bar
+        t=pd.Timestamp('2026-12-17 10:00',tz='Asia/Kolkata')
+        self.m=Bar(Index=t-pd.Timedelta(minutes=30),h=104,l=98)
+        self.p=Bar(Index=t-pd.Timedelta(minutes=15),h=103,l=101,fast15=100,dayHigh=104,dayLow=98,ready=True)
+        self.x=Bar(Index=t,ready=True,o=102,price=105,openRule='O=L',rs=90,rv=1.3)
+    def hit(self):
+        import intraday
+        return intraday.entry(self.x,self.p,self.m,dict(end='10:00',atr=1,rv=1))
+    def test_inside(self):
+        self.assertEqual(self.hit()['status'],'BUY')
+        self.p.fast15=101
+        self.assertIsNone(self.hit())
+    def test_short(self):
+        self.p.fast15=104
+        self.x.price=97
+        self.x.openRule='O=H'
+        self.assertEqual(self.hit()['status'],'SELL')
+        self.x.price=98
+        self.assertIsNone(self.hit())
+    def test_day_high(self):
+        self.x.price=103.5
+        self.assertIsNone(self.hit())
+        self.x.price=104
+        self.assertIsNone(self.hit())
+    def test_colour(self):
+        self.x.o=106
+        self.assertIsNone(self.hit())
+    def test_no_contraction(self):
+        self.m.h=100
+        self.assertIsNone(self.hit())
+    def test_open(self):
+        self.x.openRule='Near low'
+        self.assertIsNone(self.hit())
+    def test_missing(self):
+        self.m=None
+        self.assertIsNone(self.hit())
+    def test_coverage(self):
+        self.x.ready=False
+        self.assertIsNone(self.hit())
