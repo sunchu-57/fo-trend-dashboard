@@ -2,23 +2,13 @@
 <title>SwingScanner · NSE</title><style>
 *{box-sizing:border-box}body{background:#09121d;color:#edf5ff;font:15px/1.5 system-ui,sans-serif;margin:0}main{margin:auto;max-width:1780px;padding:25px 3%}h1{font-size:28px;letter-spacing:-1px;margin:0}header,nav,.line{display:flex;flex-wrap:wrap;align-items:center;gap:10px}header{margin-bottom:20px}.tag{font-size:12px;letter-spacing:1.4px;font-weight:bold;color:#6ae3c6}.grow{flex:1}button,select,input{background:#142438;color:inherit;border:1px solid #37506a;border-radius:7px;font:inherit;padding:9px 12px}button,summary,select{cursor:pointer}button:hover{border-color:#5eebc9}button:disabled{opacity:.55}.active,#scan{background:#66e2bf;color:#051929;font-weight:650}.dim,small,summary{color:#a8bfd4}.amber,#status{color:#ffd48f}.green,a{color:#6ee6c6;text-decoration:none}.red{color:#ff9e90}.info{padding:2px 13px;border-left:3px solid #67e5bf}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:11px;margin:18px 0}.cards div,.panel{background:#101f30;border:1px solid #243a50;border-radius:11px}.cards div{padding:12px 16px}.cards strong{display:block;font-size:26px}.panel{overflow:auto;max-height:56vh;margin:10px 0 14px}table{border-collapse:collapse;white-space:nowrap;width:100%;font-variant-numeric:tabular-nums;text-align:right}th,td{padding:12px;border-bottom:1px solid #24384b}th{font-size:13px;position:sticky;top:0;background:#1e3247;color:#cbddef;z-index:1}td:first-child,th:first-child{position:sticky;left:0;text-align:left;background:#14273b}th:first-child{z-index:2}td:nth-child(2),th:nth-child(2),td:last-child{text-align:left}tr:hover{background:#1b3045}td:last-child{white-space:normal;min-width:260px;max-width:460px}input{width:164px}details{margin:13px 0}#empty{padding:32px;text-align:center}#issues{white-space:pre-wrap}#hint{margin-top:12px}h3{margin:0}.negative{color:#ff998c}
 </style><main>
-<header><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#65ebca"/><path d="M6 27L16 16L22 22L34 9M26 9H34V17" stroke="#103444" stroke-width="3" fill="none"/></svg><h1>SwingScanner</h1><span class="tag">NSE F&amp;O · PAPER</span><span class="grow"></span><button id="openChart">Scanner chart</button><button id="independent" style="color:#65ebca">Any NSE chart</button><button id="strategyBook" onclick="showReport('/StrategyTrades.html')">Paper trades</button><button onclick="showReport('/UDS.html')">Entry review</button><button onclick="showReport('/PaperReport.html')">BTST cash</button><button hidden style="display:none" id="discord">Discord</button><button id="scan">Scan now</button></header>
-<dialog id="reportView" style="width:94vw;height:88vh;background:#091521;border:1px solid #375474;border-radius:14px;color:white">
-<button onclick="document.getElementById('reportView').close()">← Dashboard</button>
-<button onclick="document.getElementById('inside').contentWindow.location.reload()">Refresh report</button>
-<iframe id="inside" title="Paper report" style="width:100%;height:calc(100% - 55px);border:0"></iframe></dialog>
+<header><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#65ebca"/><path d="M6 27L16 16L22 22L34 9M26 9H34V17" stroke="#103444" stroke-width="3" fill="none"/></svg><h1>SwingScanner</h1><span class="tag">NSE F&amp;O · STOCKS</span><span class="grow"></span><button id="openChart">Scanner chart</button><button id="independent" style="color:#65ebca">Any NSE chart</button><button hidden style="display:none" id="discord">Discord</button><button id="scan">Scan now</button></header>
 <div class="info"><strong id="nifty" class="green"></strong><div id="status">Connecting…</div><div class="dim" id="feed"></div></div>
-<div class="cards" id="cards"></div>
-<div style="margin:10px 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button id="showLong" class="green"></button><button id="showShort" class="red"></button><button id="showFast"></button><span id="timing" class="dim"></span></div><nav id="tabs"><button>BTST + Swing</button><button>Intraday watch</button><button>Recovery</button><button>All stocks</button><button>Signal log</button><button>Strength</button><button>5m + 15m</button><button>Swing 5m</button><button>Intraday BUY</button><button>Intraday SELL</button><span class="grow"></span><input placeholder="Find any symbol" id="q"><button id="export">Export CSV</button></nav>
-<div class="line" style="margin-top:12px"><select id="pick" aria-label="Stock"></select><input id="cost" placeholder="My entry ₹" type="number" min="0" step=".01"><button id="setRef">Track entry</button><button id="clearRef">Clear entry</button><span class="dim" id="refInfo"></span></div>
-<div id="history"></div><div id="hint" class="dim"></div>
+<nav id="tabs"><button>Swing / BTST</button><button>Intraday BUY</button><button>Intraday SELL</button><span class="grow"></span><input placeholder="Filter these stocks" id="q"><button id="export">Export CSV</button></nav>
+<div id="hint" class="dim" style="margin:14px 0"></div>
 <div class="panel"><table><thead></thead><tbody id="stocks"></tbody></table><div id="empty" class="dim"></div></div>
-<div class="dim">Yahoo Finance · IST candle closes · Paper references only · Last candle at 15:30 is review only</div>
-<details><summary>How to read the 5m + 15m checks</summary><p>The 5m + 15m tab pairs the latest closed 5m bar with the last completed 15m trend. The other stock tables and chart use matched 15m endpoints. O=L or O=H compares today's open with the running day low or high to the paise. Near means within 0.05%. Exact O=H and flat block long entries. O=L gets priority among equal check results. Bullish means price above EMA5 above a rising EMA9. Bearish reverses all three conditions. Volume compares each bar to the previous 20 of its own timeframe. Required minimums are 1× on 5m and 1.5× on 15m. These checks do not gate 15m intraday signals. A failed check alone never triggers an exit.</p></details><details><summary>How to interpret strength</summary><p>Strong requires a rising close above EMA9 above rising EMA23, top 20% relative strength, VWAP held at least 10 of 12 five-minute closes and a close in the upper 30% of the day’s range. Pullback means momentum eased while price stayed above VWAP and EMA23. Weakening means one or both supports have been breached. Support lost requires two consecutive closes under both. Reclaimed means the price closed back above both.</p><p>These describe completed candles. They cannot predict the next move and never cancel an existing stop or SELL. Personal prices are saved only in this browser. Clear them after use. For 15–16 December the three replay references are provided for comparison. Coromandel and Bharat Forge need your own entry prices.</p></details>
-<details><summary>Intraday BUY and SELL rules · 15m</summary><p>10:00–14:45 IST. The prior 15m candle must be inside the one before it or have a smaller range. It must also lie entirely above EMA5 for a long or below EMA5 for a short. Either setup colour is allowed. A green close above the prior candle high and the earlier day high requires Open = Low. A red close below both lows requires Open = High. Wicks alone do not qualify. Coverage must reach 80%. On both setup and breakout candles RS must be ≥80 for longs or ≤20 for shorts. Volume must be ≥1× on setup and ≥1.5× on breakout, each versus the previous 20 completed 15m bars. Older events retain their original rules. One entry per stock daily. The stop uses one 5m ATR. Exits use a 5m close through the stop, two closes beyond VWAP and EMA9, or 15:15. Paper fills use the following 5m open. Legacy 5m rows are preserved.</p></details><details><summary>How to read the two screens</summary>
-<p>Intraday watch shows stocks holding VWAP with strong relative performance. Watch is the first qualifying time. The 1h column measures the next hour from that price. Check is populated only if leadership survives. Recovery marks a failed breakout that regained its prior close while holding VWAP and EMA23. These are research observations only.</p>
-<p>Swing watch ranks up to five stocks by RS, then cumulative volume relative to the same time in the previous 3–4 sessions. Requires RS ≥85, gain ≥1% from open, upper quarter of the session range, rising EMA23, price above EMA9 and EMA23, positive hourly change, four 15m closes above VWAP and EMA23, at least 10 of 12 five-minute closes at or above VWAP and session volume ≥1.2×. O=L remains mandatory for strict BTST entries. Watch levels freeze at 15:00. Trend now tracks the latest bar.</p><p>The BTST decision uses only data through 15:00. A stock must pass the one-hour check by 15:00, remain above its watch price, VWAP and EMA23, rank at least 80, hold VWAP for 10 of 12 five-minute closes, finish in the upper 35% of the session range so far and be at most 1.5 ATR above EMA9. Only volume at least 1.5× the preceding 20 bars promotes a shortlisted stock to BUY. The original runner column is for comparison. RS is the percentile of the move from open in ATR units. Use All stocks to see the failed rules.</p>
-<p>BUY and SELL are paper references. A stop touch or lost entry or support is checked at each subsequent 15-minute close. Since BUY tracks the last price, even after SELL. Check the log for individual event prices. A stale feed or lost connection can prevent alerts. There is no broker execution.</p></details>
+<p class="dim">Completed candles · IST · High relative volume does not establish institutional participation. No orders.</p>
+<details><summary>Selection rules</summary><p>Daily EMA5, EMA9 and EMA23 trend with at least four of five EMA9 holds and top or bottom 20% daily RS. Exactly open = low for longs or open = high for shorts. Price must be within 10% of the 52-week high and beyond the prior 20-session high or low, including a breakout held from the last five sessions. Bearish swings are separate from long BTST candidates.</p><p>Swing uses a directional 15m breakout on at least 1.5× normal same-time volume. After 15:15 only closing windows count. Intraday requires contraction, an untouched EMA5 setup, a fresh session extreme, sustained RS and volume of at least 1× then 1.5× the prior 20-bar average. A close back through VWAP or the major level removes the stock. After close these lists are session reviews.</p></details>
 <details><summary id="missing">Coverage details</summary><div id="issues"></div></details><p><button id="stopService">Stop scanner</button></p></main><style>
 #chart{position:fixed;inset:0;z-index:40;background:#080f18;color:#dfeaf5;overflow:auto;font-variant-numeric:tabular-nums}
 #chart[hidden]{display:none}#chart *{box-sizing:border-box}
@@ -70,44 +60,13 @@
 </div><aside id="sidebar"></aside></div></section>
 
 <script>
-const $=s=>document.querySelector(s), fields=[
-{symbol:'Stock',track:'List',lateWhy:'15:15 test',lateVol:'15:15 vol ×',latePrice:'15:15 ₹',lateRS:'15:15 RS',lateOpening:'Opening',finalWhy:'15:30 review',finalVol:'15:30 vol ×',swingAt:'Watch IST',swingPrice:'Watch ₹',price:'Last ₹',strength:'Trend now',swingNote:'At watch',swingRS:'Watch RS',sessionVolume:'Session vol ×',swingHour:'1h %',swingSupport:'Support ₹',openRule:'Open',status:'Strict BTST',buy:'BUY IST',entry:'Entry ₹',sl:'SL ₹',reason:'Strict decision / exclusions'},
-{symbol:'Stock',setup:'Setup',start:'Watch',base:'Base ₹',hour:'1h %',check:'Check',price:'Last ₹',move:'From watch %',rs:'RS now',hold:'VWAP hold %',status:'BTST',reason:'Decision'},
-{symbol:'Stock',reclaim:'Recovery',reclaimed:'Reference ₹',price:'Last ₹',rs:'RS now',status:'BTST',reason:'Decision'},
-{symbol:'Stock',status:'Status',legacy:'Runner 15:00',start:'Watch',price:'Last ₹',gain:'From open %',rs:'RS now',rs15:'RS 15:00',hold15:'Hold % 15:00',clv15:'Range % 15:00',rv15:'Vol × 15:00',dist15:'ATR 15:00',reason:'Decision / failed checks'},
-{symbol:'Stock',status:'Signal',changed:'Time',price:'Reference ₹',sl:'SL ₹',reason:'Reason'},
-{symbol:'Stock',strength:'Trend',bar:'IST',price:'Last ₹',ref:'Reference ₹',versus:'Vs ref %',opening:'Open',at1015:'10:15 ₹',vwap:'VWAP',ema23:'EMA23',rs:'RS',why:'Evidence'}];
-for(let k of [0,1,2,3])fields[k]={symbol:'Stock',strength:'Trend',...fields[k]};
-fields.push({symbol:'Stock',test:'Checks',openRule:'Day open',bias5:'5m',bias15:'15m',rv5:'5m vol ×',rv15now:'15m vol ×',price:'Last ₹',rs:'RS',side5:'5m price',fast5:'5m EMA5',slow5:'5m EMA9',side15:'15m price',fast15:'15m EMA5',slow15:'15m EMA9',opening:'Open',dayLow:'Low',dayHigh:'High',check:'1h passed',bar:'IST'});
-for(let i of [0,1,2,3,5])fields[i]={symbol:'Stock',test:'Checks now',openRule:'Day open',bias5:'5m',bias15:'15m',rv5:'5m vol ×',rv15now:'15m vol ×',...fields[i]};
-fields[6]={symbol:'Stock',blockers:'5m decision / reasons',minute:'1m ₹',minuteAt:'1m IST',bar:'5m IST',price:'5m close',swingBar:'15m IST',...fields[6],swingPrice:'15m close'};
-fields.push({...fields[4],paperState:'Paper state',quantity:'Qty',fill:'Entry ₹',outFill:'Exit fill ₹',paperNet:'Net ₹'});
-const dayCols={symbol:'Stock',status:'Signal',changed:'IST',price:'Reference ₹',benchmark:'Bar',reason:'Setup',setupTime:'Setup IST',setupRS:'Setup RS',rs:'Break RS',setupRV:'Setup vol ×',vol15:'Break vol ×',level:'Day level',prior:'Prior level',setupEMA:'Setup EMA5',sl:'Stop ₹',position:'Signal state',source:'Origin',paperState:'Paper state',quantity:'Qty',fill:'Entry ₹',paperNet:'Net ₹',outFill:'Exit fill ₹',mark:'Last ₹',asof:'As of',closed:'Exit IST',exitPrice:'Exit reference ₹',exitReason:'Exit reason',volume:'5m vol ×',opening:'Open rule'};
-fields.push(dayCols,dayCols);
-const focus=['SBILIFE','MARICO','CIPLA','COROMANDEL','BHARATFORG'];
-let personal={},selected='SBILIFE';
-try{personal=JSON.parse(localStorage.getItem('swing31')||'{}')}catch{}
-function track(erase){
- let v=Number($('#cost').value);if(!erase&&!(v>0&&Number.isFinite(v)))return;
- if(erase)delete personal[selected];else personal[selected]=v;
- try{localStorage.setItem('swing31',JSON.stringify(personal))}catch{}
- $('#cost').value='';$('#q').value='';mode=5;draw()
-}
-$('#setRef').onclick=()=>track(false);$('#clearRef').onclick=()=>track(true);
-$('#pick').onchange=()=>{selected=$('#pick').value;$('#cost').value='';$('#q').value='';mode=5;draw()};
-function historyFor(r,active){
- let box=$('#history');let fingerprint=String(active)+selected+data.updated;if(box.dataset.state===fingerprint)return;box.dataset.state=fingerprint;box.replaceChildren();if(active!==5)return;
- if(!r){put(box,'p',selected+' unavailable • check excluded stocks','amber');return}
- let d=put(box,'details','');put(d,'summary',selected+' · '+r.strength+' · '+r.why+' · expand candle history');
- let panel=put(d,'div','','panel'),tbl=put(panel,'table',''),h=tbl.insertRow();
- for(let v of ['IST','Trend','Close ₹','VWAP','EMA23','RS','Evidence'])put(h,'th',v);
- for(let x of [...r.history].reverse()){let tr=tbl.insertRow();for(let v of [x.time,x.strength,x.price,x.vwap,x.ema23,x.rs,x.why])put(tr,'td',v)}
- d.open=window.expanded||false;d.ontoggle=()=>{if(d.isConnected)window.expanded=d.open};
-}
-let data={rows:[],events:[]},mode=-1,visible=[];
+const $=s=>document.querySelector(s),personal={};
+let data={rows:[]},mode=0,visible=[],selected='';
+const keys=['swing','long','short'],names=['Swing / BTST','Intraday BUY','Intraday SELL'];
+const columns={symbol:'Stock',direction:'Direction',opening:'Open',trend:'Daily trend',at:'15m close IST',price:'At close ₹',last:'Latest ₹',volume:'Volume ×',level:'Key level ₹',high52:'52W high ₹',gap:'Below high %',dailyRS:'Daily RS',rs:'15m RS',ema9:'Daily EMA9',dailyDate:'Daily as of'};
 function put(parent,tag,value,cls=''){let el=document.createElement(tag);el.textContent=value;el.className=cls;parent.append(el);return el}
 function universeAZ(){
- const available=new Set((data.rows||[]).map(r=>r.symbol));
+ const available=new Set([...(data.rows||[]),...(data.dailyRows||[])].map(r=>r.symbol));
  const names=[...new Set([...available,...Object.keys(data.errors||{})])].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'}));
  return {available,names}
 }
@@ -126,47 +85,23 @@ function fillSymbols(list,chosen){
  return names.filter(n=>available.has(n))
 }
 function draw(){
-let r=data.rows||[],query=$('#q').value.toUpperCase().trim();
-if(mode<0&&data.bar)mode=data.bar>='11:15'?0:(data.dayEvents||[]).some(e=>e.status==="BUY")?8:(data.dayEvents||[]).length?9:6;
-let active=mode<0?0:query&&mode<6&&mode!==0?3:mode;
-let short=data.fastRows||[];
-
-for(let row of short){
- let q=data.prices?.[row.symbol];
- row.minute=q&&!q.stale?q.value:null;row.minuteAt=q?q.at+(q.stale?' stale':''):'—';
+ const lists=data.lists||{},query=$('#q').value.trim().toUpperCase();
+ document.querySelectorAll('#tabs button:not(#export)').forEach((b,i)=>{
+ b.textContent=names[i]+' · '+(lists[keys[i]]||[]).length;b.classList.toggle('active',i===mode)});
+ visible=(lists[keys[mode]]||[]).filter(r=>r.symbol.includes(query));
+ selected=visible[0]?.symbol||'';
+ $('#hint').textContent=lists.asof?lists.asof+' IST · '+lists.coverage+'/'+data.dailyTotal+' covered · '+(mode?'Volume vs previous 20 bars':'Volume vs same time in prior sessions'):'Waiting for completed session data';
+ $('thead').replaceChildren();let h=$('thead').insertRow();Object.values(columns).forEach(v=>put(h,'th',v));
+ $('#stocks').replaceChildren();
+ for(const r of visible){
+ const tr=$('#stocks').insertRow();
+ for(const [k,v] of Object.entries(columns)){
+ const value=r[k];const cell=put(tr,'td',typeof value==='number'?value.toFixed(2):value||'—',k==='direction'?(r.opening==='O=L'?'green':'red'):'');
+ if(k==='symbol'){cell.textContent='';let a=put(cell,'a',value);a.href='#chart';a.onclick=e=>{e.preventDefault();charts.open(value,mode?'15m':'1d')}}
+ }}
+ $('#empty').hidden=!!visible.length;
+ $('#empty').textContent=!lists.asof?'Waiting for today’s scan.':lists.coverage<data.dailyTotal*.8?'Coverage below 80%. Lists suspended.':query?'No match in the qualified list.':mode?'No stock passed every intraday rule.':'No swing passed all checks. '+(lists.beforeVolume||0)+' passed the daily, opening and level filters before candle confirmation.';
 }
-
-let refs={};
-fillSymbols($('#pick'),selected);
-for(let x of r){x.track=x.buy?'BTST event':x.latePass&&x.lateOpening==='O=L'?'15:15 watch':x.finalPass&&x.finalOpening==='O=L'?'Close review':x.swingRank?'Watch #'+x.swingRank:x.status;x.ref=personal[x.symbol]||refs[x.symbol]||x.entry;x.versus=x.ref?100*(x.price/x.ref-1):null}
-let chosen=r.find(x=>x.symbol===selected);
-$('#refInfo').textContent=chosen?.ref?(personal[selected]?'My entry':refs[selected]?'15 Dec paper BUY':'Session BUY')+' ₹'+chosen.ref.toFixed(2):'Choose a stock to inspect';
-historyFor(chosen,active);
-document.querySelectorAll('#tabs button:not(#export)').forEach((b,i)=>b.classList.toggle('active',i===active));
-let sig=data.fastEvents||[],intraday=data.dayEvents||[];
-for(const [id,label,index] of [['#showLong','BUY',8],['#showShort','SELL',9]]){
- const group=intraday.filter(x=>x.status===label);
- $(id).textContent='Intraday '+label+' · '+group.length+' ('+group.filter(x=>x.position==='Tracking').length+' tracking)';
- $(id).onclick=()=>{mode=index;$('#q').value='';draw()}
-}
-$('#showFast').textContent='Swing 5m   •   BUY '+sig.filter(x=>x.status==='BUY').length+'   /   SELL '+sig.filter(x=>x.status==='SELL').length;
-$('#showFast').onclick=()=>{mode=7;$('#q').value='';draw()};
-$('#timing').textContent='15m intraday · SELL opens a short • Swing SELL exits a long • Tracking is signal status • Paper trades shows fills';
-$('#cards').replaceChildren();
-for(let [label,v] of [['Coverage',data.coverage==null?'—':data.coverage+'/'+data.total],['Above open',data.breadth==null?'—':data.breadth+'%'],['Watch',r.filter(x=>x.start).length],['Passed 1h',r.filter(x=>x.check).length],['Recovery',r.filter(x=>x.reclaim).length],['Swing watch',r.filter(x=>x.swingRank).length],['BUY · BTST',r.filter(x=>x.buy).length],['SELL · BTST',r.filter(x=>x.status==='SELL').length]]){
-let d=put($('#cards'),'div','');if(label==='Swing watch'){d.style.cursor='pointer';d.onclick=()=>{mode=0;$('#q').value='';draw()}}if(label.includes('BTST')){d.style.cursor='pointer';d.onclick=()=>{mode=4;$('#q').value='';draw()}}put(d,'span',label,'dim');put(d,'strong',v,label.startsWith('BUY')?'green':label.startsWith('SELL')?'red':'')}
-visible=(active>=8?intraday.filter(e=>e.status===(active===8?'BUY':'SELL')):active===7?(data.fastEvents||[]):active===6?short:active===4?data.events:r).filter(x=>x.symbol.includes(query)&&[!!query||x.latePass&&x.lateOpening==="O=L"||x.finalPass&&x.finalOpening==="O=L"||!!x.swingRank||!!x.buy||x.status==="Shortlist",!!x.start,!!x.reclaim,true,true,true,true,true,true,true][active]);
-if(active===0)visible.sort((a,b)=>Number(!!b.buy)-Number(!!a.buy)||Number(b.latePass&&b.lateOpening==='O=L'||0)-Number(a.latePass&&a.lateOpening==='O=L'||0)||(a.swingRank||99)-(b.swingRank||99)||b.rs-a.rs);
-if(active===6)visible.sort((a,b)=>Number(b.confirmed)-Number(a.confirmed)||Number(b.openRule==='O=L')-Number(a.openRule==='O=L')||b.rs-a.rs);
-if(active===5){let order=[selected,...focus,...Object.keys(personal)];let priority=x=>order.includes(x.symbol)?order.indexOf(x.symbol):999;visible.sort((a,b)=>priority(a)-priority(b)||b.rs-a.rs)}
-if(active===1)visible.sort((a,b)=>Number(!!b.check)-Number(!!a.check)||b.rs-a.rs);
-if(active===4||active===7)visible.sort((a,b)=>b.changed.localeCompare(a.changed));
-let cols=fields[active];$('thead').replaceChildren();let h=$('thead').insertRow();Object.values(cols).forEach(v=>put(h,'th',v));
-$('#stocks').replaceChildren();
-for(let row of visible){let tr=$('#stocks').insertRow();for(let k of Object.keys(cols)){let v=row[k],c=put(tr,'td',typeof v==='number'?v.toFixed(2):(v||'—'),v==='Bullish'||v==='O=L'||v==='Passed'||v==='Strong'||v==='Reclaimed'||v==='BUY'||v==='Held close'?'green':v==='Pullback'?'amber':v==='Bearish'||v==='O=H'||v==='Weakening'||v==='Support lost'||v==='SELL'||v<0?'red':'');
-if(k==='symbol'){c.textContent='';let a=put(c,'a',v);a.href='#chart';a.title='Open '+v+' chart';a.onclick=event=>{event.preventDefault();charts.open(v,active>=8&&row.benchmark==='Legacy 5m'?'5m':'15m')}}}}
-$('#empty').hidden=!!visible.length;$('#empty').textContent=active>=8?'No qualifying intraday entries for this selection. Check feed time and coverage above.':active==7?'No five-minute events for this selection. Check 5m + 15m for reasons.':active==0?'No qualifying names yet. Swing watch starts 11:15 IST. Strict BTST at 15:00. Search a symbol to inspect it.':'No matching stocks in the latest scan.';
-$('#hint').textContent=visible.length+' rows · '+['15:00 BTST and top 5 watch · 15:15 O=L breakout watch · 15:30 review only. Volume vs same interval median (≥1.5×) cannot identify buyers. Search any stock for exclusions.','Observations only. The first watch time is not an entry.','Breakout recovered after a dip. Watch only.','Search shows every eligible symbol and why it passed or failed.','15:30 events are review only.','Select a stock above to inspect its history. Paper references and personal entries are separate from trend.','5m checks with last closed 15m trend. RS and chart use 15m. Stale minute prices are hidden.','5m stock references recorded while running. CE fills and the 15:00 cash comparison are separate.','Bullish stock entries • Replay = reconstructed • Observed = captured on a fresh scan • Prices are candle closes, not fills.','Bearish stock entries • Replay = reconstructed • Observed = captured on a fresh scan • No put orders or short sales.'][active];}
 function studies(raw){
  const bars=raw.map(([dt,o,h,l,c,v,vw,e9,e23,rv,hold,clv])=>({dt,o,h,l,c,v,vw,e9,e23,rv,hold,clv,day:dt.slice(0,10),time:dt.slice(11)}));
  const sm={},e={},prior={};
@@ -214,7 +149,7 @@ const charts=(()=>{
 const panel=$('#chart'),canvas=$('#plot'),ctx=canvas.getContext('2d'),slider=$('#scrubber');
 const tone={'Strong':'#42e3ac','Holding':'#509fc5','Pullback':'#f3bb56','Weakening':'#ff8c52','Support lost':'#ff536d','Reclaimed':'#8e95ff','Opening':'#73849a'};
 const layers={vw:['VWAP','#ed83c5'],e5:['EMA 5','#d9e5f7'],e9:['EMA 9','#4cd5ed'],e23:['EMA 23','#ffc05a'],e50:['EMA 50','#ad95ff'],e200:['EMA 200','#ef6a81'],st:['Supertrend','#77dd99'],bands:['BB 20','#719dfd'],patterns:['Inside / Cross','#b3c5db'],risk:['Entry / SL','#ff987e']};
-const enabled=new Set(['vw','e9','e23','st','bands','risk']);
+const enabled=new Set(['vw','e5','e9','e23','st','bands','risk']);
 let rows=[],symbol='',tf='15m',bars=[],end=0,width=48,point=-1,version='',token=0,stock,marks=[],plot={},dataTime='';
 const fmt=(n,d=2)=>Number.isFinite(n)?n.toFixed(d):'—',pct=n=>Number.isFinite(n)?(n>0?'+':'')+fmt(n)+'%':'—',qty=n=>!Number.isFinite(n)?'—':n>=1e6?fmt(n/1e6,2)+'M':n>=1000?fmt(n/1e3,1)+'K':fmt(n,0);
 const date=t=>t.slice(8,10)+'/'+t.slice(5,7);
@@ -247,7 +182,7 @@ async function open(sym,interval=tf,preserve=false,independent=direct){
  $('#universeLabel').textContent=direct?'Independent · '+sym:'F&O · A–Z · '+$('#symbols').options.length;
  $('#m5').classList.toggle('on',tf==='5m');$('#m15').classList.toggle('on',tf==='15m');$('#d1').classList.toggle('on',tf==='1d');
  $('#tv').href='https://www.tradingview.com/chart/?symbol=NSE%3A'+encodeURIComponent(sym);
- stock=direct?{history:[]}:data.rows.find(r=>r.symbol===sym);marks=direct?[]:(tf==='5m'?(data.dayEvents||[]):[...(data.events||[]),...(tf==='15m'?(data.dayEvents||[]).filter(e=>e.benchmark==='15m'):[])]).filter(e=>e.symbol===sym).sort((a,b)=>a.changed.localeCompare(b.changed));
+ stock=direct?{history:[]}:data.rows.find(r=>r.symbol===sym)||(data.dailyRows||[]).find(r=>r.symbol===sym);marks=direct||tf==='1d'?[]:[...(data.lists?.long||[]),...(data.lists?.short||[])].filter(r=>r.symbol===sym).map(r=>({...r,status:r.direction,changed:r.at,reason:r.setup,benchmark:'15m',source:'Scanner'}));
  $('#chartError').hidden=false;$('#chartError').textContent='Loading '+sym+'…';
  $('#sidebar').replaceChildren();$('#readout').replaceChildren();$('#context').textContent='';$('#quote').textContent='';$('#delta').textContent='';$('#at').textContent='';
  let old=preserve&&end<bars.length-1?bars[end]?.dt:null;bars=[];ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -257,12 +192,12 @@ async function open(sym,interval=tf,preserve=false,independent=direct){
   if(offline)raw=ARCHIVE[tf][sym];
   else{
     let response=await fetch((direct?'/market/':'/candles/')+tf+'/'+encodeURIComponent(sym));if(!response.ok)throw Error('No chart available. Check the NSE symbol or retry Yahoo.');
-    let pack=await response.json();if(!direct&&pack.updated!==version)throw Error('Scan changed. Reopen the chart.');raw=pack.candles
+    let pack=await response.json();if(!direct&&(pack.updated??null)!==(version??null))throw Error('Scan changed. Reopen the chart.');raw=pack.candles
   }
   if(seq!==token||panel.hidden)return;
   if(!raw?.length)throw Error('No completed bars for this timeframe.');
   bars=studies(raw);
-  const history=new Map(stock.history.map(x=>[x.time,x]));
+  const history=new Map((stock.history||[]).map(x=>[x.time,x]));
   for(let b of bars){
     if(direct||b.day!==data.day)continue;
     if(tf==='15m')b.state=history.get(b.time);
@@ -294,30 +229,35 @@ function inspect(i){
  sidebar.replaceChildren();
  function facts(obj){let block=put(sidebar,'div','','facts');for(let [label,v] of Object.entries(obj)){put(block,'span',label);put(block,'b',v)}}
  function tag(t){put(sidebar,'div',t,'eyebrow')}
+ const dailyInfo=!direct&&tf==='1d'&&(data.dailyRows||[]).find(r=>r.symbol===symbol&&r.dDate===b.day);
+ if(dailyInfo){
+  tag('Daily swing · '+dailyInfo.dDate);
+  put(sidebar,'h2',dailyInfo.dState);
+  facts({'Direction':dailyInfo.dSide,'Eligibility':dailyInfo.dWhy,'20-session RS':dailyInfo.dRS,'EMA9 holds':dailyInfo.dHold+' / 5','EMA 5':dailyInfo.dEMA5,'EMA 9':dailyInfo.dEMA9,'EMA 23':dailyInfo.dEMA23,'Distance to EMA5':dailyInfo.dDist+'%','Day high / low':dailyInfo.dLevel??'—'});
+  put(sidebar,'div','Daily selection only. Check the 15m chart for completed entry signals.','sub');
+  return
+ }
  tag('Trend · '+ymd(b));
  let title=put(sidebar,'h2',direct?symbol:state?.strength||(tf==='5m'?'Intraday · 5m':tf==='1d'?'Daily context':'Prior session'));
  title.style.color=tone[state?.strength]||'#c5d9ec';
- put(sidebar,'div',direct?'Independent chart · Yahoo NSE · Data may be delayed. No scanner signals.':state?.why||(tf==='5m'?'Intraday stock signals. SELL is bearish. Exit details are separate.':'Scanner strength is shown on the selected session’s 15-minute candles.'),'sub');
+ put(sidebar,'div',direct?'Independent chart · Yahoo NSE · Data may be delayed. No scanner signals.':state?.why||(tf==='1d'?'Daily EMA5 and EMA9 show the pullback zone. Intraday timing uses the previous completed session.':tf==='5m'?'Intraday stock signals. SELL is bearish. Exit details are separate.':'Scanner strength is shown on the selected session’s 15-minute candles.'),'sub');
  let known=marks.filter(e=>e.day<b.day||(e.day===b.day&&(tf==='1d'||e.changed<=b.time)));
  let entry=known.at(-1)?.benchmark?known.at(-1):known.find(e=>!e.benchmark&&e.status==='BUY'),last=known.at(-1);
  let ref=personal[symbol];
- let info={'VWAP':fmt(b.vw),'EMA 9 / 23':fmt(b.e9)+' / '+fmt(b.e23),'Relative strength':fmt(state?.rs,1),'VWAP hold':pct(b.hold).replace('+','')};
+ let info={'EMA 5':fmt(b.e5),'VWAP':fmt(b.vw),'EMA 9 / 23':fmt(b.e9)+' / '+fmt(b.e23),'Relative strength':fmt(state?.rs,1),'VWAP hold':pct(b.hold).replace('+','')};
  if(tf==='5m'){delete info['VWAP hold'];info['Relative strength']=fmt(entry?.rs,1);info['5m vol at signal']=fmt(entry?.volume)+'×'}
  if(ref){info['My reference']=fmt(ref);info['Vs reference']=pct(100*(b.c/ref-1))}
  if(direct){
    facts({'Close':fmt(b.c),'VWAP':fmt(b.vw),'EMA 5 / 9':fmt(b.e5)+' / '+fmt(b.e9),'EMA 23':fmt(b.e23),'Volume':qty(b.v)});
  }else{
- facts(info);tag('Paper signals · '+data.day);
+ facts(info);tag('Scanner · '+data.day);
  if(state?.openRule){tag('Opening and momentum');facts({'Open test':state.openRule,'5m':state.bias5,'5m EMA5 / 9':fmt(state.fast5)+' / '+fmt(state.slow5),'5m volume':fmt(state.rv5)+'×','15m':state.bias15,'15m EMA5 / 9':fmt(state.fast15)+' / '+fmt(state.slow15),'15m volume':fmt(state.rv15now)+'×','Checks':state.test})}
  if(!known.length)put(sidebar,'div','No signal through this candle','sub');
  for(let e of known){let btn=put(sidebar,'button',(e.benchmark?'Intraday ':'BTST ')+e.status+'  '+e.changed+'   ₹'+fmt(e.price),'signal '+(e.status==='BUY'?'green':'red'));btn.onclick=()=>seek(bars.findIndex(b=>b.day===e.day&&(tf==='1d'||b.time===e.changed)));btn.title=e.reason}
- if(tf==='15m'&&b.day===data.day&&b.time>='15:00'&&!known.length){
-  put(sidebar,'div',stock.status+' · '+stock.reason,'sub')
- }
  if(last)put(sidebar,'div',last.reason+(last.changed==='15:30'?' · closing review only':''),'sub');
  if(entry?.benchmark||tf==='5m'&&entry){
   if(entry.setupRS!=null)facts({'RS · setup → break':fmt(entry.setupRS)+' → '+fmt(entry.rs),'Volume · setup → break':fmt(entry.setupRV)+'× → '+fmt(entry.vol15)+'×'});
-  facts({'Origin':entry.source,'Reference / stop':fmt(entry.price)+' / '+fmt(entry.sl)});
+  facts({'Scanner close':fmt(entry.price)});
   if(entry.closed&&b.time>=entry.closed)facts({'Exit':entry.closed+' • '+fmt(entry.exitPrice),'Reason':entry.exitReason})
  }else if(entry)facts({'Entry / SL':fmt(entry.price)+' / '+fmt(entry.sl),[last.status==='SELL'?'At SELL (pts)':'Open P&L (pts)']:fmt((last.status==='SELL'?last.price:b.c)-entry.price)});
  }
@@ -340,7 +280,7 @@ function render(){
  if(enabled.has('bands'))keys.push('top','bottom');
  for(let b of slice){prices.push(b.h,b.l);for(let k of keys)if(b[k]!=null&&!(tf==='1d'&&k==='vw'))prices.push(b[k])}
  const last=bars[end],trade=marks.slice().reverse().find(e=>(e.benchmark||tf==='5m'||e.status==='BUY')&&e.day===last.day&&(tf==='1d'||e.changed<=last.time));
- if(trade&&enabled.has('risk'))prices.push(trade.price,trade.sl);
+ if(trade&&trade.sl&&enabled.has('risk'))prices.push(trade.price,trade.sl);
  let hi=Math.max(...prices),lo=Math.min(...prices),range=Math.max(.01,hi-lo),Y=p=>T+(hi-p)*(F-T)/range;
  let vmax=Math.max(1,...slice.map(b=>b.v));
  function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
@@ -372,7 +312,7 @@ function render(){
    if(b.cross)label(b.cross,x,d+12,'#86beff','center',16)
   }
  }
- if(trade&&enabled.has('risk')){
+ if(trade&&trade.sl&&enabled.has('risk')){
   let j=bars.findIndex(b=>b.day===trade.day&&(tf==='1d'||b.time===trade.changed));
   for(let [name,p,col] of [['Entry',trade.price,'#71e8d9'],['SL',trade.sl,'#fe8d87']]){
    let x=X(Math.max(start,j));
@@ -428,7 +368,7 @@ setInterval(()=>{if(!panel.hidden&&direct&&!document.hidden&&end>=bars.length-1)
 return {open:(sym,t)=>open(sym,t,false,false),independent:()=>open(localStorage.getItem('chartTicker')||'NIFTY','15m',false,true),refresh:()=>{if(direct)return;if(!panel.hidden&&version!==data.updated)open(symbol,tf,true);else if(!panel.hidden)render()}}
 })();
 
-$('#openChart').onclick=()=>data.rows.some(r=>r.symbol===selected)?charts.open(selected,'15m'):charts.independent();
+$('#openChart').onclick=()=>selected?charts.open(selected,mode?'15m':'1d'):charts.independent();
 $('#independent').onclick=charts.independent;
 async function update(path='api'){
 try{if(path!=='api'){let r=await fetch('/'+path,{method:'POST',headers:{'X-Local':'1'}});if(!r.ok)throw Error();return update()}
@@ -436,20 +376,18 @@ data=await(await fetch('/api')).json();
 $('#nifty').textContent='NIFTY 50 spot · '+(data.nifty||'Unavailable');let latest=Object.values(data.prices||{}).filter(q=>!q.stale);
 let ix=data.prices?.['NIFTY 50'];
 if(ix&&!ix.stale)$('#nifty').textContent+=' • 1m ₹'+ix.value+' at '+ix.at;
-$('#status').textContent='1m current '+latest.length+' incl. index • 5m '+(data.fastTime||'pending')+' ('+(data.fastCoverage||0)+'/'+(data.total||'—')+') • '+data.status+(data.paper_error?' • Paper update failed':'');
-$('#feed').textContent=data.day?data.day+' · 15m close '+data.bar+' IST · scanned '+data.updated+' IST · '+data.source+' · Discord '+data.delivery:'Waiting for Yahoo';
+$('#status').textContent='1m current '+latest.length+' incl. index • 5m '+(data.fastTime||'pending')+' ('+(data.fastCoverage||0)+'/'+(data.total||'—')+') • '+data.status;
+$('#feed').textContent=data.bar?data.day+' · 15m close '+data.bar+' IST · scanned '+data.updated+' IST · '+data.source+' · Discord '+data.delivery:'Waiting for Yahoo';
 $('#scan').disabled=data.busy;$('#discord').disabled=!data.hook;$('#discord').textContent='Discord '+(!data.hook?'· no webhook':data.discord?'ON':'OFF');
 $('#missing').textContent='Excluded stocks ('+Object.keys(data.errors||{}).length+')';
 $('#issues').textContent=Object.entries(data.errors||{}).map(x=>x.join(' — ')).join('\n');draw();charts.refresh()
 }catch(e){$('#status').textContent='Connection failed · saved rows may be stale';}}
 $('#scan').onclick=()=>update('scan');$('#discord').onclick=()=>update('discord');$('#q').oninput=draw;
 document.querySelectorAll('#tabs button:not(#export)').forEach((b,i)=>b.onclick=()=>{mode=i;$('#q').value='';draw()});
-$('#export').onclick=()=>{let cols=fields[mode<0?0:$('#q').value.trim()&&mode<6&&mode!==0?3:mode],rows=[['Session',...Object.values(cols)],...visible.map(r=>[r.day,...Object.keys(cols).map(k=>r[k])])];let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));a.download=(mode===8?'Intraday_BUY_':mode===9?'Intraday_SELL_':'SwingScannerV4_')+data.day+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
-function showReport(url){
- let frame=$('#inside');frame.src=url;
- frame.onload=()=>{let back=frame.contentDocument.querySelector('a[href="/"]');if(back)back.onclick=e=>{e.preventDefault();$('#reportView').close()}};
- $('#reportView').showModal()
-}
+$('#export').onclick=()=>{
+ const rows=[['Date',...Object.values(columns)],...visible.map(r=>[r.day,...Object.keys(columns).map(k=>r[k])])];
+ const a=document.createElement('a');a.download=keys[mode]+'_'+data.day+'.csv';a.href=URL.createObjectURL(new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
 let connectedOnce=false;
 let presence=new EventSource('/presence');
 let stopped=false;

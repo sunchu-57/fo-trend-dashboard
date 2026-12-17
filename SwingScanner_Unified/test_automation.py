@@ -20,7 +20,7 @@ class Automation(unittest.TestCase):
         self.assertEqual(len(list(notify.messages(self.s,self.now))),0)
     def candidates(self):
         self.s['rows']=[dict(day=self.s['day'],symbol=str(i),bar='11:15',strength='Strong',
-            confirmed=True,check='11:15',openRule='O=L',rs=95-i,rv=2,distance=1,price=2,base=1) for i in range(8)]
+            dGate='Long',dEMA5=1,confirmed=True,check='11:15',openRule='O=L',rs=95-i,rv=2,distance=1,price=2,base=1) for i in range(8)]
     def test_limit(self):
         self.candidates()
         self.assertEqual([k for k,m in notify.messages(self.s,self.now)],['Strong 15m watch/'+str(i) for i in range(3)])
@@ -173,3 +173,57 @@ class Intraday15(unittest.TestCase):
     def test_missing_metric(self):
         self.p.rs=float('nan')
         self.assertIsNone(self.hit())
+
+class DailySwing(unittest.TestCase):
+    def setUp(self):
+        import dailytrend
+        self.module=dailytrend
+        dates=pd.bdate_range('2026-08-01',periods=80,tz='Asia/Kolkata')
+        c=pd.Series([100+i*.3 for i in range(80)],index=dates)
+        self.frame=pd.DataFrame(dict(open=c,high=c+1,low=c-1,close=c,volume=1000))
+    def test_trend(self):
+        r=self.module.assess(self.frame)
+        self.assertEqual((r['dSide'],r['dHold'],r['dState']),('Long',5,'Continuing'))
+    def test_pullback(self):
+        self.frame.iloc[-1,3]-=.9
+        self.assertEqual(self.module.assess(self.frame)['dState'],'Pullback')
+    def test_deterioration(self):
+        self.frame.iloc[-2:,3]-=2
+        self.assertEqual(self.module.assess(self.frame)['dState'],'Trend break')
+    def test_extension(self):
+        self.frame.iloc[-1,3]+=10
+        self.assertEqual(self.module.assess(self.frame)['dState'],'Extended')
+    def test_exclude_future(self):
+        stamp=self.frame.index[-2]
+        r=self.module.screen_daily({'X':self.frame},stamp,1)
+        self.frame.iloc[-1,3]+=20
+        self.assertEqual(r,self.module.screen_daily({'X':self.frame},stamp,1))
+    def test_stale(self):
+        self.assertFalse(self.module.screen_daily({'X':self.frame.iloc[:-1]},self.frame.index[-1],1))
+    def test_low_coverage(self):
+        self.assertFalse(self.module.screen_daily({'X':self.frame},self.frame.index[-1],2)['X']['dGate'])
+
+class StockLists(unittest.TestCase):
+    def test_direction(self):
+        from stocklists import passes
+        self.assertTrue(passes('Long',95,'O=L',94,100))
+        self.assertFalse(passes('Long',95,'Near low',94,100))
+        self.assertFalse(passes('Long',95,'O=L',95,100))
+        self.assertTrue(passes('Short',93,'O=H',94,100))
+        self.assertFalse(passes('Short',89,'O=H',94,100))
+    def test_prior_level(self):
+        from stocklists import levels
+        ix=pd.bdate_range('2025-12-18','2026-12-17',tz='Asia/Kolkata')
+        h=pd.DataFrame(dict(high=101.,low=99.,close=100.),index=ix)
+        h.iloc[-1,0]=200
+        self.assertEqual(levels(h,ix[-1])['Long'],101.)
+        self.assertEqual(levels(h,ix[-1])['year'],101.)
+        self.assertIsNone(levels(h.tail(90),ix[-1]))
+    def test_breakout_held(self):
+        from stocklists import levels
+        ix=pd.bdate_range('2025-12-18','2026-12-17',tz='Asia/Kolkata')
+        h=pd.DataFrame(dict(high=101.,low=99.,close=100.),index=ix)
+        h.iloc[-3:-1]=[105.,102.,103.]
+        self.assertEqual(levels(h,ix[-1])['Long'],101.)
+        h.iloc[-2]=[103.,99.,100.]
+        self.assertEqual(levels(h,ix[-1])['Long'],105.)

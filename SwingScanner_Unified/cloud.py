@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 from quality import ZONE,screen
 from universe import build_nse_fno_watchlist
-import feed,notify
+import feed,notify,dailytrend,stocklists
 
 def clock():
     return pd.Timestamp.now(tz=ZONE)
@@ -19,28 +19,13 @@ def current(frames,total,cutoff):
                 coverage=len(live),fastCoverage=len(live),total=total,rows=rows,events=events)
 
 def report(s):
-    kind,items=notify.shortlist(s)
-    out=['# SwingScanner | NSE',f"{s['day']} · {s['bar']} IST · {s['coverage']}/{s['total']} covered · Paper research",
-         '', 'Completed Yahoo candles. Check the timestamp for delayed data.', '', '## '+kind,'',
-         '| Stock | Reference ₹ | RS | Volume × | VWAP | EMA23 |','|---|---:|---:|---:|---:|---:|']
-    for r in items[:3]:
-        name=re.sub(r'[^A-Z0-9&.-]','',r['symbol'])
-        out.append(f"| {name} | {r['price']:.2f} | {r['rs']:.1f} | {r['rv']:.2f} | {r['vwap']:.2f} | {r['ema23']:.2f} |")
-    if not items:out=['# SwingScanner | NSE',out[1],'','No qualifying candidates for this candle.']
-    leaders=sorted((r for r in s['rows'] if r.get('swingRank')),key=lambda r:r['swingRank'])
-    if leaders:
-        out.extend(['','## Swing watch at '+leaders[0]['swingAt']+' IST (observations only)','',
-                    '| Stock | Watch ₹ | RS | Session vol × | Strict BTST |','|---|---:|---:|---:|---|'])
-        for r in leaders:
-            name=re.sub(r'[^A-Z0-9&.-]','',r['symbol'])
-            out.append(f"| {name} | {r['swingPrice']:.2f} | {r['swingRS']:.1f} | {r['sessionVolume']:.2f} | {r['status']} |")
-    for prefix,label in [('late','15:15 watch'),('final','15:30 review')]:
-        if s['bar']<label[:5]:continue
-        hits=[r for r in s['rows'] if r.get(prefix+'Pass') and r.get(prefix+'Opening')=='O=L']
-        out.extend(['','## '+label+' IST · O=L · observations only','Volume relative to same interval. Buyer identity unknown.'])
-        if not hits:out.append('No matches.')
-        for r in sorted(hits,key=lambda r:-r[prefix+'RS']):
-            out.append(f"- {r['symbol']} · ₹{r[prefix+'Price']:.2f} · RS {r[prefix+'RS']:.1f} · {r[prefix+'Vol']:.2f}×")
+    lists=s.get('lists',{})
+    out=['# SwingScanner',s['day']+' · '+s['bar']+' IST · '+str(lists.get('coverage',0))+'/'+str(s['total'])+' covered','High volume is a proxy. Buyer identity unknown.']
+    for key,label in [('swing','Swing / BTST'),('long','Intraday BUY'),('short','Intraday SELL')]:
+        out.extend(['','## '+label])
+        if not lists.get(key):out.append('No qualifying stocks.')
+        for r in lists.get(key,[]):
+            out.append(f"- {r['symbol']} · {r['direction']} · {r['at']} IST · ₹{r['price']} · {r['opening']} · {r['volume']}× · 52W high ₹{r['high52']}")
     return '\n'.join(out)+'\n'
 
 def run():
@@ -50,6 +35,7 @@ def run():
     hook=os.environ.get('SCANNER_DISCORD','')
     if not re.fullmatch(r'https://discord\.com/api/webhooks/\d+/[\w.-]+',hook):hook=''
     day=clock().normalize()
+    history=dailytrend.load(watch,clock())
     done=set()
     while True:
         n=clock()
@@ -62,6 +48,10 @@ def run():
         try:
             frames,_=feed.download(watch,cutoff)
             s=current(frames,len(watch),cutoff)
+            prior,board=dailytrend.prepare(history,frames,cutoff,len(watch))
+            dailytrend.attach(s['rows'],prior)
+            s.update(board)
+            s['lists']=stocklists.scan(history,frames,prior,board,cutoff,len(watch))
             if (clock()-cutoff).total_seconds()>=300:continue
             if hook:print(notify.send(hook,s,clock,folder),flush=True)
             print(s['bar'],s['coverage'],flush=True)

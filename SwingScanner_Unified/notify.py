@@ -20,9 +20,12 @@ def shortlist(s):
     """Watch observations are never converted into trade events."""
     t=s['bar']
     rows={r['symbol']:r for r in s.get('rows',[]) if r.get('bar')==t and r.get('day')==s['day']}
+    if 'lists' in s and t!='15:15':
+        selected={r['symbol'] for r in s['lists']['swing'] if r['opening']=='O=L'}
+        rows={sym:r for sym,r in rows.items() if sym in selected}
     rank=lambda r:(-r['rs'],-r['rv'],r['symbol'])
     if '11:15'<=t<'15:00':
-        valid=[r for r in rows.values() if r.get('strength')=='Strong' and r.get('confirmed')
+        valid=[r for r in rows.values() if r.get('dGate')=='Long' and r['price']>r['dEMA5'] and r.get('strength')=='Strong' and r.get('confirmed')
                and r.get('check') and r['check']<=t and r['openRule']=='O=L' and r['rs']>=90
                and r['rv']>=1.5 and r['distance']<=1.5 and r['price']>r['base']]
         return 'Strong 15m watch',sorted(valid,key=rank)[:3]

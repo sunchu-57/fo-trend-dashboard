@@ -1,6 +1,6 @@
 import uds, ledger as strategy_ledger
 import market, sys, notify
-import intraday
+import intraday,dailytrend,stocklists
 import speed
 import single
 import feed
@@ -86,6 +86,9 @@ def download(watch,now):
 def scan(watch,source):
     global status,state
     now=clock()-pd.Timedelta(seconds=10)
+    status='Daily swing • checking completed sessions'
+    daily_history=dailytrend.load(watch,now)
+    now=clock()-pd.Timedelta(seconds=10)
     results,errors=download(watch,now)
     if not results:
         status='Yahoo unavailable or incomplete • saved results only • alerts suspended'
@@ -93,7 +96,10 @@ def scan(watch,source):
     try:
         latest=max(f.index[-1] for f in results.values() if len(f)).normalize()
         if str(latest.date())!=str(now.date()):
-            status='Waiting for today’s completed NSE candles • previous session excluded'
+            if now.strftime('%H:%M')<'09:30' and latest<now.normalize() and (now.normalize()-latest).days<=5:
+                board=dailytrend.screen_daily(daily_history,latest,len(watch))
+                state=dict(day=str(now.date()),rows=[],events=[],dailyDate=str(latest.date()),dailyFor='Pre-open review',dailyTotal=len(watch),dailyCoverage=len(board),dailyRows=[dict(symbol=s,day=r['dDate'],**r) for s,r in board.items()])
+            status='Waiting for today’s completed NSE candles'
             return
         t,rows,events,live=screen([f.loc[f.index.normalize()==latest] for f in results.values()],len(watch))
     except ValueError as exc:
@@ -103,6 +109,9 @@ def scan(watch,source):
         errors[sym]='Missing, stale or incomplete bars'
     day,bar=str(t.date()),t.strftime('%H:%M')
     cutoff=min(now.floor('5min'),t.normalize()+pd.Timedelta('15h30min'))
+    prior,board=dailytrend.prepare(daily_history,results,t,len(watch),now.strftime('%H:%M')>='15:40')
+    dailytrend.attach(rows,prior)
+    board['lists']=stocklists.scan(daily_history,results,prior,board,t,len(watch))
     short=speed.combine(rows,results,t,cutoff)
     ready=len(short)>=len(watch)*.8
     fast=dict(day=day,bar=cutoff.strftime('%H:%M'),rows=short)
@@ -115,7 +124,7 @@ def scan(watch,source):
     order=['BUY','Held close','SELL','Shortlist','Held','Watching','Weak','Filtered','Monitor']
     rows.sort(key=lambda r:(order.index(r['status']),not bool(r.get('check')),-r['rs']))
     charts={r['symbol']:pack(results[r['symbol']].loc[:t]) for r in rows}
-    snapshot=dict(nifty=nifty,charts=charts,breadth=round(float(live.breadth.iloc[0]),1),day=day,bar=bar,updated=end.strftime('%Y-%m-%d %H:%M:%S'),source=source,
+    snapshot=dict(**board,nifty=nifty,charts=charts,breadth=round(float(live.breadth.iloc[0]),1),day=day,bar=bar,updated=end.strftime('%Y-%m-%d %H:%M:%S'),source=source,
                   rows=rows,events=events,total=len(watch),coverage=coverage,errors=errors)
     path=DATA/(day+'-5m.json')
     fresh=ready and day==str(end.date()) and '09:30'<=end.strftime('%H:%M')<'15:30' and 0<=lag<300
@@ -175,7 +184,7 @@ def worker():
             state={'rows':[],'events':[]}
             status='Waiting for today’s NSE session'
         slot=(n-pd.Timedelta(seconds=12)).floor('5min')
-        active=n.weekday()<5 and '09:20'<=slot.strftime('%H:%M')<='15:30'
+        active=n.weekday()<5 and ('09:20'<=slot.strftime('%H:%M')<='15:30' or slot.strftime('%H:%M')=='15:40')
         if not last or wake.is_set() or (active and last!=str(slot)):
             wake.clear()
             busy=True
@@ -234,11 +243,17 @@ class Handler(BaseHTTPRequestHandler):
             view=state
             parts=self.path.split('/')
             sym=unquote(parts[-1])
-            if len(parts)!=4 or sym not in view.get('charts',{}) or parts[2] not in ('5m','15m','1d'):
+            daily_row=next((r for r in view.get('dailyRows',[]) if r['symbol']==sym),None)
+            if len(parts)!=4 or (sym not in view.get('charts',{}) and not (parts[2]=='1d' and daily_row)) or parts[2] not in ('5m','15m','1d'):
                 return self.send_error(404)
             try:
-                series=view['dayCharts'][sym] if parts[2]=='5m' else view['charts'][sym] if parts[2]=='15m' else daily(sym,view['day'],view['bar'])
-                self.reply(json.dumps(dict(candles=series,updated=view['updated'])).encode(),'application/json')
+                if parts[2]=='1d' and daily_row and sym in dailytrend._cache.get('frames',{}):
+                    candles=dailytrend._cache['frames'][sym].loc[:daily_row['dDate']].copy()
+                    candles.index=candles.index+pd.Timedelta(hours=15,minutes=30)
+                    candles.columns=['o','h','l','price','vol']
+                    series=pack(candles)
+                else:series=view['dayCharts'][sym] if parts[2]=='5m' else view['charts'][sym] if parts[2]=='15m' else daily(sym,view['day'],view['bar'])
+                self.reply(json.dumps(dict(candles=series,updated=view.get('updated'))).encode(),'application/json')
             except Exception:
                 self.send_error(503)
         elif self.path=='/Calls.html':

@@ -81,6 +81,7 @@ def compute(frames,rows,day,total,cutoff,fresh,folder):
             contexts[sym,x.Index]=(x,previous,mother)
             mother,previous=previous,x
     counts=defaultdict(int)
+    daily={r['symbol']:r for r in rows}
     series={}
     for sym,f in frames.items():
         if 'intraday' not in f.attrs:continue
@@ -104,7 +105,10 @@ def compute(frames,rows,day,total,cutoff,fresh,folder):
             elif prev and t.minute%15==0 and counts[t]>=total*.8:
                 context=contexts.get((sym,t))
                 hit=entry(*context,b) if context else None
-                if hit:
+                trend=daily.get(sym,{})
+                if hit and (hit['price']-trend.get('dEMA5',hit['price']))*(1 if hit['status']=='BUY' else -1)<=0:hit=None
+                if hit and trend.get('dGate')==('Long' if hit['status']=='BUY' else 'Short') and trend.get('dDate','')<day and trend.get('dDate'):
+                    hit.update(dDate=trend['dDate'],dState=trend['dState'],dRS=trend['dRS'])
                     e=book[sym]=dict(**hit,symbol=sym,day=day,changed=b['end'],closed='',exitPrice=None,exitReason='',
                         source='Observed' if t==cutoff and fresh else 'Replay')
             prev=b
