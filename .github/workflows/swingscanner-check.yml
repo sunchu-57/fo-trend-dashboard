@@ -1,0 +1,36 @@
+name: SwingScanner configuration check
+on:
+  push:
+    branches: [main]
+    paths: ['SwingScanner_Unified/**', '.github/workflows/swingscanner-*.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Discord setup
+        env:
+          CONFIGURED: ${{ secrets.SCANNER_DISCORD != '' }}
+        run: |
+          if [ "$CONFIGURED" = true ]; then
+            echo 'Discord secret present. Delivery not tested.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '::warning::SCANNER_DISCORD is missing. Alerts are off.'
+            echo 'Discord secret missing. Alerts are off.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run offline scanner tests
+        working-directory: SwingScanner_Unified
+        run: |
+          python -m pip install -r requirements.txt
+          python -c 'import cloud'
+          python -m unittest test_automation
