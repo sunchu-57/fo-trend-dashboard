@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+data/
+reports/
+*.log
+*.flag
+*.dpapi
+.env*
+*webhook*
+settings*
+*.zip

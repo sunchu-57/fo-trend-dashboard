@@ -1,0 +1,48 @@
+name: SwingScanner filtered alerts
+on:
+  schedule:
+    - cron: '23 5 * * 1-5'
+concurrency:
+  group: swingscanner-market
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 295
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check scanner
+        working-directory: SwingScanner_Unified
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest test_automation
+      - name: Prepare results
+        if: vars.PUBLIC_SHORTLIST == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git init -b swingscanner-results results
+          cd results
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git config user.name SwingScanner
+          git config user.email swingscanner@users.noreply.github.com
+          if git ls-remote --exit-code --heads origin swingscanner-results; then
+            git fetch --depth=1 origin swingscanner-results
+            git reset --hard FETCH_HEAD
+          fi
+      - name: Scan
+        working-directory: SwingScanner_Unified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_SHORTLIST: ${{ vars.PUBLIC_SHORTLIST }}
+          SCANNER_DISCORD: ${{ secrets.SCANNER_DISCORD }}
+        run: python -u cloud.py
