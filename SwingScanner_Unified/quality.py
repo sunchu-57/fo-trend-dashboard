@@ -33,6 +33,11 @@ def features(symbol,raw,now):
     b['ema23']=c.ewm(span=23,adjust=False).mean()
     b['rising']=b.ema23>b.ema23.shift(2)
     b['rv']=b.vol/b.vol.shift().rolling(20).mean().replace(0,np.nan)
+    # Compare like-for-like session volume. Exclude prior sessions with missing bars.
+    cum=b.vol.groupby(day).cumsum().where(b.valid)
+    typical=cum.groupby(b.index.strftime('%H:%M')).shift(1)
+    typical=typical.groupby(b.index.strftime('%H:%M')).rolling(4,min_periods=3).median().droplevel(0).reindex(b.index)
+    b['sessionRV']=cum/typical.replace(0,np.nan)
     enrich(b,f)
     b['level']=b.h.shift().rolling(4).max()
     b['floor']=b.l.shift().rolling(4).min()
@@ -93,6 +98,24 @@ def blockers(x,base=None,passed=False,volume=True):
            (x.clv>=65,'Below upper 35%'),(x.distance<=1.5,'Extended above EMA9')]
     if volume:rules.append((x.rv>=1.5,'Volume below 1.5×'))
     return [reason for passed,reason in rules if not passed]
+
+def continuation(g,at):
+    # Observe leaders separately. Never change the strict signal or paper ledger.
+    stamp=min(at,at.normalize()+pd.Timedelta(hours=15))
+    h=g.loc[:stamp].tail(5)
+    if len(h)!=5 or h.index[-1]!=stamp or stamp.strftime('%H:%M')<'11:15' or stamp-h.index[0]!=pd.Timedelta(hours=1):
+        return {}
+    x=h.iloc[-1]
+    if not (h.ready.all() and x.rs>=85 and x.gain>=1 and x.clv>=75 and
+            x.rising and x.price>x.ema9>x.ema23 and x.price>x.vwap and
+            x.hold>=83 and x.hour>0 and x.sessionRV>=1.2 and
+            (h.price.iloc[1:]>h.support.iloc[1:]).all()):
+        return {}
+    return dict(swingAt=stamp.strftime('%H:%M'),swingPrice=round(float(x.price),2),
+                swingRS=round(float(x.rs),2),sessionVolume=round(float(x.sessionRV),2),
+                swingHour=round(float(x.hour),2),swingOpen=x.openRule,
+                swingSupport=round(float(x.support),2),swingGain=round(float(x.gain),2),
+                swingNote='Extended' if x.distance>1.5 else 'Pullback' if x.price<h.price.iloc[-2] else 'Rising')
 
 def screen(frames,total):
     z=rank(frames,total)
@@ -158,6 +181,11 @@ def screen(frames,total):
                         break
                     if time.strftime('%H:%M')=='15:30':
                         row.update(status='Held close',reason='Above entry and support at close')
+        row.update(continuation(g,t))
         attach(row,g)
         rows.append(row)
+    leaders=sorted((r for r in rows if r.get('swingAt')),
+                   key=lambda r:(-r['swingRS'],-r['sessionVolume'],r['symbol']))
+    for i,r in enumerate(leaders[:5],1):
+        r['swingRank']=i
     return t,rows,events,live

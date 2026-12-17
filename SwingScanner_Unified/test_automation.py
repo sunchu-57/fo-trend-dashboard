@@ -45,3 +45,21 @@ class Automation(unittest.TestCase):
             self.assertEqual(post.call_count,2)
             self.assertIn('11:15 IST',post.call_args.kwargs['json']['content'])
             self.assertEqual(post.call_args.kwargs['json']['allowed_mentions']['parse'],[])
+
+class SwingWatch(unittest.TestCase):
+    def test_recovery_without_open_low_is_watch_only(self):
+        from quality import continuation
+        times=pd.date_range('2026-12-17 14:00',periods=7,freq='15min',tz='Asia/Kolkata')
+        frame=pd.DataFrame(dict(ready=True,rs=94,gain=2,clv=90,rising=True,price=[100,101,102,104,103,90,89],
+                ema9=101,ema23=99,vwap=98,hold=100,hour=3,sessionRV=1.7,support=99,
+                openRule='Neither',distance=0.8),index=times)
+        before=continuation(frame.iloc[:5],times[4])
+        self.assertEqual(before['swingNote'],'Pullback')
+        self.assertNotIn('buy',before)
+        self.assertEqual(before,continuation(frame,times[-1]))
+        frame.loc[times[2],'price']=97
+        self.assertEqual(continuation(frame,times[-1]),{})
+    def test_missing_slot(self):
+        from quality import continuation
+        self.assertEqual(continuation(pd.DataFrame(index=pd.date_range('2026-12-17',periods=3)),
+                                      pd.Timestamp('2026-12-17 15:00')), {})

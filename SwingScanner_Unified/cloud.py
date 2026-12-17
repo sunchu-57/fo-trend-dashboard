@@ -27,6 +27,13 @@ def report(s):
         name=re.sub(r'[^A-Z0-9&.-]','',r['symbol'])
         out.append(f"| {name} | {r['price']:.2f} | {r['rs']:.1f} | {r['rv']:.2f} | {r['vwap']:.2f} | {r['ema23']:.2f} |")
     if not items:out=['# SwingScanner | NSE',out[1],'','No qualifying candidates for this candle.']
+    leaders=sorted((r for r in s['rows'] if r.get('swingRank')),key=lambda r:r['swingRank'])
+    if leaders:
+        out.extend(['','## Swing watch at '+leaders[0]['swingAt']+' IST (observations only)','',
+                    '| Stock | Watch ₹ | RS | Session vol × | Strict BTST |','|---|---:|---:|---:|---|'])
+        for r in leaders:
+            name=re.sub(r'[^A-Z0-9&.-]','',r['symbol'])
+            out.append(f"| {name} | {r['swingPrice']:.2f} | {r['swingRS']:.1f} | {r['sessionVolume']:.2f} | {r['status']} |")
     return '\n'.join(out)+'\n'
 
 def run():

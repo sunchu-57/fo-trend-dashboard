@@ -211,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         if self.path=='/automation':
-            return self.reply(json.dumps(dict(version='quiet-2',discord=bool(HOOK))).encode(),'application/json')
+            return self.reply(json.dumps(dict(version='swing-3',discord=bool(HOOK))).encode(),'application/json')
         if self.path=='/health':
             self.reply(b'SwingScanner-5017-Unified','text/plain')
         elif self.path=='/presence':
