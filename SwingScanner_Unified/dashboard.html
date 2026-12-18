@@ -96,7 +96,7 @@ function draw(){
  if([...box.options].some(o=>o.value===prev))box.value=prev;
  box.hidden=view!=='strict';
  for(const id of ['watch','strict','session'])$('#'+id).classList.toggle('active',view===id);
- $('#build').textContent=data.scannerVersion||'';
+ $('#build').textContent=[data.scannerVersion,data.linkStatus].filter(Boolean).join(' · ');
  // Rebuild desktop ranks independently of the stricter daily alert gate.
  const ranked=(data.rows||[]).filter(r=>r.swingAt&&r.day===data.day).sort((a,b)=>b.swingRS-a.swingRS||b.sessionVolume-a.sessionVolume||a.symbol.localeCompare(b.symbol)).slice(0,5);
  const watch=ranked.map((r,i)=>({...r,swingRank:i+1,rank:'Watch #'+(i+1)}));
@@ -113,7 +113,7 @@ function draw(){
  selected=visible[0]?.symbol||'';
  let c=lists.counts;
  $('#hint').textContent=browsing?data.day+' · Top '+watch.filter(r=>r.swingRank).length+' swing watch · 11:15–15:00 IST, then frozen · '+watch.filter(r=>r.buy).length+' desktop BTST entries · Watch prices are observations only. Select Strict scanner for qualified stocks.':
- log?'This installation’s session events, including closed setups. Replay uses reconstructed candles. References only.':
+ log?'Session events from the displayed scanner, including closed setups. Replay uses reconstructed candles. References only.':
  lists.asof?lists.asof+' IST · '+lists.coverage+'/'+data.dailyTotal+' covered · Daily basis '+(mode||box.value?data.rows?.find(r=>r.dDate)?.dDate||'prior session':lists.baseline)+(c&&!mode&&lists.coverage>=data.dailyTotal*.8?' · Trend '+c.trend+' → opening '+c.opening+' → within 20% '+c.near+' → level '+lists.beforeVolume+' → confirmed '+lists.swing.length:''):'Waiting for completed session data';
  $('thead').replaceChildren();let h=$('thead').insertRow();Object.values(columns).forEach(v=>put(h,'th',v));
  $('#stocks').replaceChildren();
@@ -124,7 +124,7 @@ function draw(){
  if(k==='symbol'){cell.textContent='';let a=put(cell,'a',value);a.href='#chart';a.onclick=e=>{e.preventDefault();charts.open(value,mode||browsing||box.value?'15m':'1d')}}
  }}
  $('#empty').hidden=!!visible.length;
- $('#empty').textContent=query?'No matching stock in this view.':browsing?'No desktop watch or shortlist yet. The first watch check is at 11:15 IST.':log?'No recorded events for this side on this device.':!lists.asof?'Waiting for today’s scan.':lists.coverage<data.dailyTotal*.8?'Coverage below 80%. Lists suspended.':query?'No match in the qualified list.':mode?'No stock passed every intraday rule.':'No swing passed all checks. '+(lists.beforeVolume||0)+' passed the daily, opening and level filters before candle confirmation.';
+ $('#empty').textContent=query?'No matching stock in this view.':browsing?'No desktop watch or shortlist yet. The first watch check is at 11:15 IST.':log?'No recorded events for this side from this source.':!lists.asof?'Waiting for today’s scan.':lists.coverage<data.dailyTotal*.8?'Coverage below 80%. Lists suspended.':query?'No match in the qualified list.':mode?'No stock passed every intraday rule.':'No swing passed all checks. '+(lists.beforeVolume||0)+' passed the daily, opening and level filters before candle confirmation.';
 }
 function studies(raw){
  const bars=raw.map(([dt,o,h,l,c,v,vw,e9,e23,rv,hold,clv])=>({dt,o,h,l,c,v,vw,e9,e23,rv,hold,clv,day:dt.slice(0,10),time:dt.slice(11)}));

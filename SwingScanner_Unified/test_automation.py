@@ -248,3 +248,63 @@ class SessionReview(unittest.TestCase):
             self.assertEqual(v['review'][0]['baseline'],'2026-12-17')
             self.assertEqual(v['baseline'],'2026-12-18')
             self.assertFalse(v['swing'])
+
+class Failover(unittest.TestCase):
+    def setUp(self):
+        import standby,time
+        self.link=standby.Link()
+        self.link.role='laptop'
+        self.now=pd.Timestamp('2026-12-18 11:16',tz='Asia/Kolkata')
+        self.local=dict(day='2026-12-18',fastTime='11:15',bar='11:15',coverage=10,total=10,fastCoverage=10,lists=dict(coverage=8),rows=[{}]*10)
+        self.primary=dict(self.local,source='desktop')
+        self.link.peer=self.primary,time.monotonic()
+
+    def test_disconnect_and_recover(self):
+        import time
+        self.assertIs(self.link.select(self.local,self.now)[0],self.primary)
+        self.link.peer=self.primary,time.monotonic()-41
+        self.assertIs(self.link.select(self.local,self.now)[0],self.local)
+        self.link.peer=self.primary,time.monotonic()
+        self.assertIs(self.link.select(self.local,self.now)[0],self.primary)
+
+    def test_reject_old_and_incomplete(self):
+        for change in [dict(day='2026-12-17'),dict(fastTime='11:10',bar='11:00'),dict(fastTime='11:20'),dict(lists={'coverage':7}),dict(coverage=7),dict(bar='11:00')]:
+            self.link.peer=dict(self.primary,**change),self.link.peer[1]
+            self.assertIs(self.link.select(self.local,self.now)[0],self.local)
+
+    def test_review(self):
+        self.assertIn('Review only',self.link.select({},self.now+pd.Timedelta(hours=1))[1])
+        self.assertIs(self.link.select(self.local,self.now+pd.Timedelta(days=1))[0],self.local)
+
+    def test_private_data(self):
+        import standby
+        data=standby.public(dict(self.local,webhook='X',settings='X',dayEvents=[dict(symbol='ABC',paperNet=2,fill=9)]))
+        self.assertEqual(data['dayEvents'],[dict(symbol='ABC')])
+        self.assertNotIn('settings',data)
+        self.assertNotIn('webhook',data)
+
+    def test_encrypted_transport(self):
+        import standby,socket,threading
+        from cryptography.fernet import Fernet,InvalidToken
+        box=Fernet(Fernet.generate_key())
+        with socket.socket() as server:
+            server.bind(('127.0.0.1',0))
+            server.listen()
+            def respond():
+                conn,_=server.accept()
+                with conn:
+                    try:standby.serve(conn,box,lambda:self.primary)
+                    except InvalidToken:pass
+            self.primary['updated']='2026-12-18 11:15:30'
+            for key in (box,Fernet(Fernet.generate_key())):
+                th=threading.Thread(target=respond,daemon=True)
+                th.start()
+                if key is box:self.assertEqual(standby.pull(server.getsockname(),key)['source'],'desktop')
+                else:
+                    with self.assertRaises((EOFError,OSError)):standby.pull(server.getsockname(),key)
+                th.join(6)
+                self.assertFalse(th.is_alive())
+            th=threading.Thread(target=respond,daemon=True)
+            th.start()
+            self.assertIs(standby.pull(server.getsockname(),box,self.primary),self.primary)
+            th.join(6)

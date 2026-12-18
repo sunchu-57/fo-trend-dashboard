@@ -36,7 +36,7 @@ if (!(Test-Path $python)) {
 }
 Push-Location $Root
 try {
-    & $python -c "import importlib.util,sys;sys.exit(int(any(importlib.util.find_spec(m) is None for m in ['requests','pandas','yfinance','numpy'])))"
+    & $python -c "import importlib.util,sys;sys.exit(int(any(importlib.util.find_spec(m) is None for m in ['requests','pandas','yfinance','numpy','cryptography'])))"
     if ($LASTEXITCODE) {
         & $python -m pip install -r requirements.txt
         if ($LASTEXITCODE) {throw 'Dependency setup failed'}
@@ -49,7 +49,7 @@ try {
 $private=Join-Path $env:LOCALAPPDATA 'SwingScanner'
 New-Item $private -ItemType Directory -Force | Out-Null
 $file=Join-Path $private 'hook.dpapi'
-if (!(Test-Path $file) -and !(Test-Path (Join-Path $Root 'laptop.flag'))) {
+if (!(Test-Path "$Root\paired.flag") -and !(Test-Path $file) -and !(Test-Path (Join-Path $Root 'laptop.flag'))) {
     $key=Read-Host 'Paste your Discord webhook here (hidden). Enter alone skips Discord' -AsSecureString
     if ($key.Length -gt 0) {
         if ([Net.NetworkCredential]::new('local',$key).Password -cnotmatch '^https://discord\.com/api/webhooks/\d+/[\w.-]+$') {throw 'Invalid Discord webhook. Check the URL and rerun setup.'}
@@ -81,7 +81,7 @@ for($i=0;$i -lt 175;$i++){
     Start-Sleep -Seconds 1
     try {
         $info=Invoke-RestMethod 'http://127.0.0.1:5017/automation' -TimeoutSec 2 -DisableKeepAlive
-        if($info.version -eq 'swing-3.10' -and $info.started){
+        if($info.version -eq 'swing-3.11' -and $info.started){
             Write-Host "Scanner ready. PID $($info.pid). Discord configured = $($info.discord)" -ForegroundColor Green
             $ok=$true
             break

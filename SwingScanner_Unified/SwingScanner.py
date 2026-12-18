@@ -2,7 +2,8 @@ import uds, ledger as strategy_ledger
 import market, sys, notify
 import intraday,dailytrend,stocklists
 import speed
-import single
+import single, standby
+link=standby.Link()
 import feed
 import calls
 import paper
@@ -207,6 +208,7 @@ start_lock=threading.Lock()
 def ensure_scan():
     with start_lock:
         if not started.is_set():
+            link.start(ROOT,lambda:state)
             started.set()
             threading.Thread(target=worker,daemon=True).start()
 
@@ -240,7 +242,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply((ROOT/'dashboard.html').read_bytes(),'text/html')
         elif self.path.startswith('/candles/'):
             from urllib.parse import unquote
-            view=state
+            local=state
+            view,role=link.select(local,clock())
             parts=self.path.split('/')
             sym=unquote(parts[-1])
             daily_row=next((r for r in view.get('dailyRows',[]) if r['symbol']==sym),None)
@@ -268,8 +271,9 @@ class Handler(BaseHTTPRequestHandler):
             file=paper.DIR/self.path[1:]
             self.reply(file.read_bytes() if file.exists() else b'<body style="color:white">Waiting for the first complete scan.</body>','text/html' if file.suffix=='.html' else 'text/csv')
         elif self.path=='/api':
-            view=state
-            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,prices=speed.quotes(),status=status,busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=delivery)
+            local=state
+            view,role=link.select(local,clock())
+            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is local else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=delivery)
             if snapshot.get('fastTime'):
                 age=(clock()-pd.Timestamp(snapshot['day']+' '+snapshot['fastTime'],tz=ZONE)).total_seconds()
                 if age>=300:

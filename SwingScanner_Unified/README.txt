@@ -52,3 +52,31 @@ Existing events and exits remain intact. The 15:00 BTST screen is independent.
 At 15:40 IST or later the daily board switches to next-session research
 when the closing intraday scan is available. The new board never changes
 earlier entry checks. Daily and intraday prices can differ.
+
+3.11 | Optional private network pairing
+Use Pair.cmd from a freshly extracted ZIP on both PCs. Start with D on the
+desktop. Approve the private local subnet firewall rule for TCP 15017.
+Transfer the pairing code privately, then choose L on the laptop. The code
+grants read access to results. Do not upload it or share screenshots of it.
+To change the code, remove pair.dpapi in %LOCALAPPDATA%\SwingScanner on
+the desktop and pair again on both computers. Keep both clocks accurate.
+Use the same signed-in Windows account on each PC as its previous setup.
+Local dashboard and controls remain on 127.0.0.1 port 5017.
+The desktop installation uses the existing DELL MorningTrade Unified folder
+when present, otherwise the current user's LocalAppData MorningTrade folder.
+The laptop installation uses LocalAppData. The installer backs up replaced
+program files. It does not copy reports, settings or Discord credentials.
+Both scanners run independently. On the same private network the laptop
+reads the desktop's completed stock lists, intraday events and 5m/15m charts
+every 15 seconds. Daily chart data and 1m quotes stay local. Paired results
+live in memory. Independent histories can differ and are never merged.
+The laptop switches locally after 40 seconds without contact or sooner if
+its scan advances. The dashboard displays the change on the next refresh.
+If neither is current, treat all results as review only. A completed 15:30
+close remains available for same-day review. A laptop-only outage of the
+desktop connection does not transfer Discord. Only desktop alerts continue
+when configured. There is no cloud relay or order placement.
+For testing leave the laptop awake and online, temporarily disconnect the
+desktop from the network, then restore it. Check the source above the table.
+To unpair, remove paired.flag in both installations and restart them. Remove
+the SwingScanner paired results rule from Windows Firewall on the desktop.
