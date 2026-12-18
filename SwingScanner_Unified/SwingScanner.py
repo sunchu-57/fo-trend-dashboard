@@ -34,7 +34,7 @@ def save(path,obj):
 def read(path,default):
     return json.loads(path.read_text(encoding='utf8')) if path.exists() else default
 
-HOOK='' if (ROOT/'cloud-alerts.flag').exists() else notify.hook()
+HOOK='' if (ROOT/'cloud-alerts.flag').exists() or (ROOT/'laptop.flag').exists() else notify.hook()
 ledger={}
 enabled=False
 state=read(DATA/'last.json',{'rows':[],'events':[]})

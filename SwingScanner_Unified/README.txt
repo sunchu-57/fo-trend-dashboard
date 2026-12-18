@@ -1,3 +1,5 @@
+Windows laptop: extract the ZIP and double-click InstallLaptop.cmd.
+Use the SwingScanner desktop shortcut to reopen. The dashboard updates every 60 seconds. Laptop mode disables Discord.
 SwingScanner | NSE | Local research only
 Windows with Python 3.11 to 3.13 and Internet. Keep the extracted files together.
 Start.vbs opens SwingScanner. Chart.cmd opens the chart directly.

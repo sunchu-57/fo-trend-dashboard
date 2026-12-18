@@ -372,12 +372,13 @@ $('#openChart').onclick=()=>selected?charts.open(selected,mode?'15m':'1d'):chart
 $('#independent').onclick=charts.independent;
 async function update(path='api'){
 try{if(path!=='api'){let r=await fetch('/'+path,{method:'POST',headers:{'X-Local':'1'}});if(!r.ok)throw Error();return update()}
-data=await(await fetch('/api')).json();
+data=await(await fetch('/api',{cache:'no-store'})).json();
 $('#nifty').textContent='NIFTY 50 spot · '+(data.nifty||'Unavailable');let latest=Object.values(data.prices||{}).filter(q=>!q.stale);
 let ix=data.prices?.['NIFTY 50'];
 if(ix&&!ix.stale)$('#nifty').textContent+=' • 1m ₹'+ix.value+' at '+ix.at;
 $('#status').textContent='1m current '+latest.length+' incl. index • 5m '+(data.fastTime||'pending')+' ('+(data.fastCoverage||0)+'/'+(data.total||'—')+') • '+data.status;
 $('#feed').textContent=data.bar?data.day+' · 15m close '+data.bar+' IST · scanned '+data.updated+' IST · '+data.source+' · Discord '+data.delivery:'Waiting for Yahoo';
+$('#feed').textContent+=' · Dashboard refreshed '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})+' IST · every 60s';
 $('#scan').disabled=data.busy;$('#discord').disabled=!data.hook;$('#discord').textContent='Discord '+(!data.hook?'· no webhook':data.discord?'ON':'OFF');
 $('#missing').textContent='Excluded stocks ('+Object.keys(data.errors||{}).length+')';
 $('#issues').textContent=Object.entries(data.errors||{}).map(x=>x.join(' — ')).join('\n');draw();charts.refresh()
@@ -407,5 +408,5 @@ presence.addEventListener('navigate',e=>{
  else if(location.pathname!=='/'||!$('#chart').hidden)location.replace('/');
 });
 if(location.pathname==='/chart')charts.independent();else update();
-setInterval(()=>{if(!stopped&&location.pathname==='/')update()},5000)
+setInterval(()=>{if(!stopped&&location.pathname==='/')update()},60000)
 </script></html>

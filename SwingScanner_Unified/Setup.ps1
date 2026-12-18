@@ -1,12 +1,37 @@
-param([Parameter(Mandatory=$true)][string]$Root)
+param([Parameter(Mandatory=$true)][string]$Root,[switch]$Laptop)
 $ErrorActionPreference='Stop'
 if ((Get-TimeZone).Id -ne 'India Standard Time') {throw 'Set Windows time zone to India Standard Time before setup.'}
+if ($Laptop) { New-Item -ItemType File -Path (Join-Path $Root 'laptop.flag') -Force | Out-Null }
 $task='SwingScanner Unified 5017'
 $python=Join-Path $Root '.venv\Scripts\python.exe'
 $pythonw=Join-Path $Root '.venv\Scripts\pythonw.exe'
 if (!(Test-Path $python)) {
-    if (Get-Command py.exe -ErrorAction SilentlyContinue) { & py.exe -3 -m venv "$Root\.venv" }
-    else { & python.exe -m venv "$Root\.venv" }
+    $exe=$null
+    $paths=@()
+    if (Get-Command py.exe -ErrorAction SilentlyContinue) {
+        foreach ($v in @('3.12','3.13','3.11')) {
+            try { $candidate= & py.exe "-$v" -c "import sys;print(sys.executable)" 2>$null } catch { continue }
+            if ($LASTEXITCODE -eq 0 -and $candidate) { $paths+=$candidate; break }
+        }
+    }
+    foreach ($v in @('312','313','311')) {
+        $paths+="$env:LOCALAPPDATA\Programs\Python\Python$v\python.exe"
+        $paths+="$env:ProgramFiles\Python$v\python.exe"
+    }
+    $cmd=Get-Command python.exe -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source -notlike '*WindowsApps*') { $paths+=$cmd.Source }
+    foreach ($path in $paths) {
+        if (Test-Path -LiteralPath $path) {
+            & $path -c "import sys;sys.exit(0 if (3,11)<=sys.version_info[:2]<=(3,13) else 1)"
+            if ($LASTEXITCODE -eq 0) { $exe=$path; break }
+        }
+    }
+    if (!$exe -and $Laptop -and (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+        & winget.exe install --id Python.Python.3.12 --exact --source winget --scope user
+        $exe="$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+    }
+    if (!$exe -or !(Test-Path -LiteralPath $exe)) { throw 'Python 3.11 to 3.13 is required. Install Python and run setup again.' }
+    & $exe -m venv "$Root\.venv" 
     if ($LASTEXITCODE) {throw 'Python setup failed'}
 }
 Push-Location $Root
@@ -24,7 +49,7 @@ try {
 $private=Join-Path $env:LOCALAPPDATA 'SwingScanner'
 New-Item $private -ItemType Directory -Force | Out-Null
 $file=Join-Path $private 'hook.dpapi'
-if (!(Test-Path $file)) {
+if (!(Test-Path $file) -and !(Test-Path (Join-Path $Root 'laptop.flag'))) {
     $key=Read-Host 'Paste your Discord webhook here (hidden). Enter alone skips Discord' -AsSecureString
     if ($key.Length -gt 0) {
         if ([Net.NetworkCredential]::new('local',$key).Password -cnotmatch '^https://discord\.com/api/webhooks/\d+/[\w.-]+$') {throw 'Invalid Discord webhook. Check the URL and rerun setup.'}
@@ -40,9 +65,11 @@ $repeat=New-ScheduledTaskTrigger -Once -At '09:00' -RepetitionInterval (New-Time
 $week.Repetition=$repeat.Repetition
 $login=New-ScheduledTaskTrigger -AtLogOn -User $user
 $settings=New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -WakeToRun -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+try {
 Register-ScheduledTask -TaskName $task -Principal $who -Trigger @($week,$login) -Action $action -Settings $settings -Force | Out-Null
 New-Item -ItemType File -Path "$Root\scheduled.flag" -Force | Out-Null
 Get-ScheduledTaskInfo -TaskName $task | Select-Object TaskName,NextRunTime | Format-List
+} catch { Write-Warning "Scheduling unavailable. Use the desktop shortcut. $($_.Exception.Message)" }
 Start-Process wscript.exe -ArgumentList ('"{0}\Start.vbs" shortcuts' -f $Root) -WorkingDirectory $Root
 $tag=Get-Date -Format 'yyyyMMdd-HHmmss'
 $out=Join-Path $Root "startup-$tag.log"
@@ -54,7 +81,7 @@ for($i=0;$i -lt 175;$i++){
     Start-Sleep -Seconds 1
     try {
         $info=Invoke-RestMethod 'http://127.0.0.1:5017/automation' -TimeoutSec 2 -DisableKeepAlive
-        if($info.version -eq 'swing-3.7' -and $info.started){
+        if($info.version -eq 'swing-3.9' -and $info.started){
             Write-Host "Scanner ready. PID $($info.pid). Discord configured = $($info.discord)" -ForegroundColor Green
             $ok=$true
             break
