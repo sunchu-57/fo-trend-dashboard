@@ -111,7 +111,7 @@ def scan(watch,source):
     cutoff=min(now.floor('5min'),t.normalize()+pd.Timedelta('15h30min'))
     prior,board=dailytrend.prepare(daily_history,results,t,len(watch),now.strftime('%H:%M')>='15:40')
     dailytrend.attach(rows,prior)
-    board['lists']=stocklists.scan(daily_history,results,prior,board,t,len(watch))
+    board['lists']=stocklists.scan(daily_history,results,prior,board,t,len(watch),review=True)
     short=speed.combine(rows,results,t,cutoff)
     ready=len(short)>=len(watch)*.8
     fast=dict(day=day,bar=cutoff.strftime('%H:%M'),rows=short)
@@ -269,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(file.read_bytes() if file.exists() else b'<body style="color:white">Waiting for the first complete scan.</body>','text/html' if file.suffix=='.html' else 'text/csv')
         elif self.path=='/api':
             view=state
-            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},prices=speed.quotes(),status=status,busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=delivery)
+            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,prices=speed.quotes(),status=status,busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=delivery)
             if snapshot.get('fastTime'):
                 age=(clock()-pd.Timestamp(snapshot['day']+' '+snapshot['fastTime'],tz=ZONE)).total_seconds()
                 if age>=300:

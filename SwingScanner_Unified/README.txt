@@ -10,13 +10,19 @@ An installer launch with Start.vbs install will request shutdown of a recognized
 older SwingScanner on that port after dependencies load. The old folders stay intact.
 If another application owns that port, the launcher reports a conflict.
 
-Scanner 3.6
-Only Swing / BTST, Intraday BUY and Intraday SELL are displayed.
+Scanner 3.10
+Desktop swing watch reproduces the top five continuation ranks at 15:00 and
+shows additional desktop shortlist or BTST rows separately. Watch ranks are
+independent of the strict opening and breakout rules. No paper board.
+Strict scanner has Swing / BTST, Intraday BUY and Intraday SELL. Select
+a completed 15m time for a reconstruction with the prior daily basis.
+Intraday history shows local events. Devices do not share recorded events.
+Refresh every 60 seconds reads the local scan. It does not rescan prices.
 Click a swing symbol for the daily chart or intraday symbol for the 15m chart.
 The previous trading session provides daily direction for intraday screening.
 After 15:40 IST the closing swing list uses the latest completed daily history.
 The first year of prices may be incomplete for recent listings. Require at
-least 220 bars over 350 days and 80% coverage. All lists require a price
+least 220 bars over 350 days and 80% coverage. Strict lists require a price
 within 20% of the 52-week high and a held break of 20-session resistance
 or support. A breakout in the last five sessions can still qualify.
 Longs require exact Open=Low. Shorts require exact Open=High.

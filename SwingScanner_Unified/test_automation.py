@@ -233,3 +233,18 @@ class StockLists(unittest.TestCase):
             self.assertTrue(passes(side,80,opening,level,100))
             self.assertFalse(passes(side,79.99,opening,level,100))
             self.assertTrue(passes(side,85,opening,level,100))
+
+class SessionReview(unittest.TestCase):
+    def test_prior_and_close_separate(self):
+        import stocklists
+        at=pd.Timestamp('2026-12-18 15:30',tz='Asia/Kolkata')
+        z=pd.DataFrame(dict(symbol=['TEST']*2,openRule=['O=L','Neither'],price=[99,98],dayHigh=[101,102]),index=[at-pd.Timedelta(minutes=15),at])
+        prior={'TEST':dict(dGate='Long',dDate='2026-12-17')}
+        board=dict(dailyRows=[dict(symbol='TEST',dGate='',dDate='2026-12-18')])
+        with patch.object(stocklists,'rank',return_value=z),patch.object(stocklists,'levels',return_value={'Long':103,'year':102}),patch.object(stocklists.intraday,'read',return_value=[]):
+            v=stocklists.scan({'TEST':z},{'TEST':z},prior,board,at,1,review=True)
+            self.assertEqual([a['counts']['opening'] for a in v['review']],[1,0])
+            self.assertEqual(v['counts']['trend'],0)
+            self.assertEqual(v['review'][0]['baseline'],'2026-12-17')
+            self.assertEqual(v['baseline'],'2026-12-18')
+            self.assertFalse(v['swing'])
