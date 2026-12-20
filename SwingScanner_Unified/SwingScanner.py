@@ -2,7 +2,7 @@ import uds, ledger as strategy_ledger
 import market, sys, notify
 import intraday,dailytrend,stocklists
 import speed
-import single, standby
+import single, standby, session_view
 link=standby.Link()
 import feed
 import calls
@@ -38,9 +38,12 @@ def read(path,default):
 HOOK='' if (ROOT/'cloud-alerts.flag').exists() or (ROOT/'laptop.flag').exists() else notify.hook()
 ledger={}
 enabled=False
-state=read(DATA/'last.json',{'rows':[],'events':[]})
-if state.get('day')!=str(clock().date()):
-    state={'rows':[],'events':[]}
+saved=session_view.restore(DATA,clock())
+state=saved if saved.get('day')==str(clock().date()) else {'rows':[],'events':[]}
+
+def display():
+    return session_view.choose(state,saved,clock())
+
 status='Starting • saved results only'
 delivery='Cloud selected' if (ROOT/'cloud-alerts.flag').exists() else ('Ready' if HOOK else 'Off')
 wake=threading.Event()
@@ -85,8 +88,11 @@ def download(watch,now):
     return results,errors
 
 def scan(watch,source):
-    global status,state
+    global status,state,saved
     now=clock()-pd.Timedelta(seconds=10)
+    if now.weekday()>=5 and saved and now.date().isoformat()>saved.get('day',''):
+        status='Weekend • saved results only'
+        return
     status='Daily swing • checking completed sessions'
     daily_history=dailytrend.load(watch,now)
     now=clock()-pd.Timedelta(seconds=10)
@@ -155,6 +161,7 @@ def scan(watch,source):
     save(DATA/'last.json',snapshot)
     save(DATA/(day+'.json'),snapshot)
     state=snapshot
+    saved=snapshot
     try:
         paper.record(snapshot)
         paper.evidence(snapshot)
@@ -208,7 +215,7 @@ start_lock=threading.Lock()
 def ensure_scan():
     with start_lock:
         if not started.is_set():
-            link.start(ROOT,lambda:state)
+            link.start(ROOT,display)
             started.set()
             threading.Thread(target=worker,daemon=True).start()
 
@@ -242,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply((ROOT/'dashboard.html').read_bytes(),'text/html')
         elif self.path.startswith('/candles/'):
             from urllib.parse import unquote
-            local=state
+            local=display()
             view,role=link.select(local,clock())
             parts=self.path.split('/')
             sym=unquote(parts[-1])
@@ -271,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
             file=paper.DIR/self.path[1:]
             self.reply(file.read_bytes() if file.exists() else b'<body style="color:white">Waiting for the first complete scan.</body>','text/html' if file.suffix=='.html' else 'text/csv')
         elif self.path=='/api':
-            local=state
+            local=display()
             view,role=link.select(local,clock())
             snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is local else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=delivery)
             if snapshot.get('fastTime'):
@@ -279,6 +286,7 @@ class Handler(BaseHTTPRequestHandler):
                 if age>=300:
                     snapshot['dayEvents']=[dict(e,position='Review') if e.get('position')=='Tracking' else e for e in snapshot.get('dayEvents',[])]
                     snapshot['status']='Awaiting next completed scan • last readings only' if busy else 'Previous readings • review only'
+            session_view.label(snapshot,clock())
             self.reply(json.dumps(snapshot,default=float).encode(),'application/json')
         else:
             self.send_error(404)

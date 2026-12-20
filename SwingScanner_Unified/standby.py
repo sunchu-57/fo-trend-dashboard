@@ -144,6 +144,11 @@ class Link:
             return local,'Desktop primary • '+('Laptop connected' if connected else self.note)
         peer,seen=self.peer
         connected=seen and time.monotonic()-seen<40
+        if connected and peer.get('day','')<str(now.date()) and local.get('day','')<str(now.date()):
+            from session_view import stamp,valid
+            if valid(peer,now) and stamp(peer)>=stamp(local):
+                return peer,'Desktop synced • Saved session'
+            if valid(local,now):return local,'Laptop • Saved session'
         if connected and current(peer,now) and (not current(local,now) or
             (peer['fastTime'],peer.get('dailyDate',''))>=(local['fastTime'],local.get('dailyDate',''))):
             return peer,'Desktop synced • Laptop scanning in reserve'

@@ -81,7 +81,7 @@ for($i=0;$i -lt 175;$i++){
     Start-Sleep -Seconds 1
     try {
         $info=Invoke-RestMethod 'http://127.0.0.1:5017/automation' -TimeoutSec 2 -DisableKeepAlive
-        if($info.version -eq 'swing-3.11' -and $info.started){
+        if($info.version -eq 'swing-3.12' -and $info.started){
             Write-Host "Scanner ready. PID $($info.pid). Discord configured = $($info.discord)" -ForegroundColor Green
             $ok=$true
             break

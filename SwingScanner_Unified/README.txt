@@ -80,3 +80,11 @@ For testing leave the laptop awake and online, temporarily disconnect the
 desktop from the network, then restore it. Check the source above the table.
 To unpair, remove paired.flag in both installations and restart them. Remove
 the SwingScanner paired results rule from Windows Firewall on the desktop.
+
+3.12 | Saved session review
+Extract into a separate folder and double-click Update.cmd on each existing
+installation. It uses the scheduled task's folder and preserves data, reports,
+role flags and pairing. No need to run Pair.cmd again for an existing pair.
+The dashboard restores the newest valid local scan from data/last.json or a
+dated scan file. Saved sessions are dated, read-only and never trigger alerts.
+A fresh session replaces the review once completed data is available.

@@ -112,7 +112,8 @@ function draw(){
  visible=(groups[mode]||[]).filter(r=>r.symbol.includes(query));
  selected=visible[0]?.symbol||'';
  let c=lists.counts;
- $('#hint').textContent=browsing?data.day+' · Top '+watch.filter(r=>r.swingRank).length+' swing watch · 11:15–15:00 IST, then frozen · '+watch.filter(r=>r.buy).length+' desktop BTST entries · Watch prices are observations only. Select Strict scanner for qualified stocks.':
+ $('#export').disabled=!visible.length;
+ $('#hint').textContent=!data.bar?'No completed scan loaded':browsing?data.day+' · Top '+watch.filter(r=>r.swingRank).length+' swing watch · 11:15–15:00 IST, then frozen · '+watch.filter(r=>r.buy).length+' desktop BTST entries · Watch prices are observations only. Select Strict scanner for qualified stocks.':
  log?'Session events from the displayed scanner, including closed setups. Replay uses reconstructed candles. References only.':
  lists.asof?lists.asof+' IST · '+lists.coverage+'/'+data.dailyTotal+' covered · Daily basis '+(mode||box.value?data.rows?.find(r=>r.dDate)?.dDate||'prior session':lists.baseline)+(c&&!mode&&lists.coverage>=data.dailyTotal*.8?' · Trend '+c.trend+' → opening '+c.opening+' → within 20% '+c.near+' → level '+lists.beforeVolume+' → confirmed '+lists.swing.length:''):'Waiting for completed session data';
  $('thead').replaceChildren();let h=$('thead').insertRow();Object.values(columns).forEach(v=>put(h,'th',v));
@@ -124,7 +125,7 @@ function draw(){
  if(k==='symbol'){cell.textContent='';let a=put(cell,'a',value);a.href='#chart';a.onclick=e=>{e.preventDefault();charts.open(value,mode||browsing||box.value?'15m':'1d')}}
  }}
  $('#empty').hidden=!!visible.length;
- $('#empty').textContent=query?'No matching stock in this view.':browsing?'No desktop watch or shortlist yet. The first watch check is at 11:15 IST.':log?'No recorded events for this side from this source.':!lists.asof?'Waiting for today’s scan.':lists.coverage<data.dailyTotal*.8?'Coverage below 80%. Lists suspended.':query?'No match in the qualified list.':mode?'No stock passed every intraday rule.':'No swing passed all checks. '+(lists.beforeVolume||0)+' passed the daily, opening and level filters before candle confirmation.';
+ $('#empty').textContent=!data.bar?'No saved results found. The next successful session scan will appear here.':query?'No matching stock in this view.':browsing?'No desktop watch or shortlist yet. The first watch check is at 11:15 IST.':log?'No recorded events for this side from this source.':!lists.asof?'Waiting for today’s scan.':lists.coverage<data.dailyTotal*.8?'Coverage below 80%. Lists suspended.':query?'No match in the qualified list.':mode?'No stock passed every intraday rule.':'No swing passed all checks. '+(lists.beforeVolume||0)+' passed the daily, opening and level filters before candle confirmation.';
 }
 function studies(raw){
  const bars=raw.map(([dt,o,h,l,c,v,vw,e9,e23,rv,hold,clv])=>({dt,o,h,l,c,v,vw,e9,e23,rv,hold,clv,day:dt.slice(0,10),time:dt.slice(11)}));
@@ -398,11 +399,11 @@ $('#independent').onclick=charts.independent;
 async function update(path='api'){
 try{if(path!=='api'){let r=await fetch('/'+path,{method:'POST',headers:{'X-Local':'1'}});if(!r.ok)throw Error();return update()}
 data=await(await fetch('/api',{cache:'no-store'})).json();
-$('#nifty').textContent='NIFTY 50 spot · '+(data.nifty||'Unavailable');let latest=Object.values(data.prices||{}).filter(q=>!q.stale);
+$('#nifty').textContent=(data.reviewOnly?'Saved NIFTY 50 · ':'NIFTY 50 spot · ')+(data.nifty||'Unavailable');let latest=Object.values(data.prices||{}).filter(q=>!q.stale);
 let ix=data.prices?.['NIFTY 50'];
 if(ix&&!ix.stale)$('#nifty').textContent+=' • 1m ₹'+ix.value+' at '+ix.at;
-$('#status').textContent='1m current '+latest.length+' incl. index • 5m '+(data.fastTime||'pending')+' ('+(data.fastCoverage||0)+'/'+(data.total||'—')+') • '+data.status;
-$('#feed').textContent=data.bar?data.day+' · 15m close '+data.bar+' IST · scanned '+data.updated+' IST · '+data.source+' · Discord '+data.delivery:'Waiting for Yahoo';
+$('#status').textContent=data.reviewOnly||!data.bar?data.status:'1m current '+latest.length+' incl. index • 5m '+(data.fastTime||'pending')+' ('+(data.fastCoverage||0)+'/'+(data.total||'—')+') • '+data.status;
+$('#feed').textContent=data.bar?data.day+' · 15m close '+data.bar+' IST · scanned '+(data.updated||'—')+' IST · '+(data.source||'NSE')+' · Discord '+data.delivery:'Waiting for a completed scan';
 $('#feed').textContent+=' · Dashboard refreshed '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})+' IST · every 60s';
 $('#scan').disabled=data.busy;$('#discord').disabled=!data.hook;$('#discord').textContent='Discord '+(!data.hook?'· no webhook':data.discord?'ON':'OFF');
 $('#missing').textContent='Excluded stocks ('+Object.keys(data.errors||{}).length+')';

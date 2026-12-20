@@ -119,4 +119,4 @@ def bind_dashboard(handler,chart,install=False):
             attempts+=1
             time.sleep(1)
 
-VERSION='swing-3.11'
+VERSION='swing-3.12'

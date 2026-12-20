@@ -308,3 +308,38 @@ class Failover(unittest.TestCase):
             th.start()
             self.assertIs(standby.pull(server.getsockname(),box,self.primary),self.primary)
             th.join(6)
+
+class SavedSessions(unittest.TestCase):
+    def setUp(self):
+        self.now=pd.Timestamp('2026-12-20 15:22',tz='Asia/Kolkata')
+        self.fri=dict(day='2026-12-18',bar='15:30',rows=[dict(day='2026-12-18',bar='15:30')],total=1,coverage=1,dayEvents=[dict(position='Tracking')])
+
+    def test_recover_archive(self):
+        import session_view,json
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)
+            (p/'last.json').write_text('{')
+            (p/'2026-12-18.json').write_text(json.dumps(self.fri))
+            (p/'2026-12-19.json').write_text('{}')
+            self.assertEqual(session_view.restore(p,self.now),self.fri)
+    def test_review_isolation(self):
+        import session_view
+        shown=dict(self.fri)
+        session_view.label(shown,self.now)
+        self.assertEqual(shown['prices'],{})
+        self.assertEqual(shown['dayEvents'][0]['position'],'Review')
+        self.assertEqual(self.fri['dayEvents'][0]['position'],'Tracking')
+        self.assertFalse(list(notify.messages(self.fri,self.now)))
+    def test_monday(self):
+        import session_view
+        now=self.now+pd.Timedelta(days=1)
+        monday=dict(self.fri,day='2026-12-21',bar='09:30',rows=[dict(day='2026-12-21',bar='09:30')])
+        self.assertIs(session_view.choose({'day':monday['day']},self.fri,now),self.fri)
+        self.assertIs(session_view.choose(monday,self.fri,now),monday)
+        self.assertFalse(session_view.valid(monday,self.now))
+    def test_peer_weekend(self):
+        import standby,time
+        link=standby.Link()
+        link.role='laptop'
+        link.peer=self.fri,time.monotonic()
+        self.assertIs(link.select({},self.now)[0],self.fri)
