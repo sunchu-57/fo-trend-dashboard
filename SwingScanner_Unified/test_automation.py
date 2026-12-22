@@ -54,7 +54,9 @@ class Automation(unittest.TestCase):
         self.assertEqual(len(result),1)
         self.assertIn('A%26B',result[0][1])
         self.assertFalse(list(notify.messages(self.s,self.now,[result[0][0]])))
-        for change in [dict(opening='Neither'),dict(at='10:45'),dict(why='First break · awaiting hold')]:
+        row['opening']='Neither'
+        self.assertEqual(len(list(notify.messages(self.s,self.now))),1)
+        for change in [dict(at='10:45'),dict(why='First break · awaiting hold')]:
             self.s['vcp']['confirmed']=[dict(row,**change)]
             self.assertFalse(list(notify.messages(self.s,self.now)))
     def test_btst(self):
@@ -64,7 +66,7 @@ class Automation(unittest.TestCase):
         self.s.update(bar=t,fastTime=t,events=[dict(day=self.s['day'],symbol='1',changed=t,status='BUY',price=2,sl=1)])
         for row in self.s['rows']:row['bar']=t
         self.assertFalse(list(notify.messages(self.s,now)))
-        self.s['lists']=dict(coverage=80,asof=self.s['day']+' '+t,swing=[dict(symbol='1',opening='O=L',direction='Swing / BTST')])
+        self.s['lists']=dict(coverage=80,asof=self.s['day']+' '+t,swing=[dict(symbol='1',opening='Neither',direction='Swing / BTST')])
         self.assertEqual(list(notify.messages(self.s,now))[0][0],'BTST BUY/1')
     @patch('notify.requests.post')
     def test_dedupe(self,post):
@@ -150,6 +152,23 @@ class Intraday15(unittest.TestCase):
     def hit(self):
         import intraday
         return intraday.entry(self.x,self.p,self.m,dict(end='10:00',atr=1,rv=1))
+    def test_opening_cutoff(self):
+        import intraday
+        for side in ('BUY','SELL'):
+            if side=='SELL':
+                self.p.fast15=104
+                self.x.price=97
+                self.x.rs=self.p.rs=20
+            for clock in ('10:30','10:45','14:45'):
+                self.x.Index=pd.Timestamp('2026-12-17 '+clock,tz='Asia/Kolkata')
+                self.p.Index=self.x.Index-pd.Timedelta(minutes=15)
+                self.m.Index=self.p.Index-pd.Timedelta(minutes=15)
+                self.x.openRule='Neither'
+                hit=intraday.entry(self.x,self.p,self.m,dict(end=clock,atr=1,rv=1))
+                if clock=='10:30':self.assertIsNone(hit)
+                else:
+                    self.assertEqual(hit['status'],side)
+                    self.assertEqual(hit['opening'],'Neither')
     def test_inside(self):
         self.assertEqual(self.hit()['status'],'BUY')
         self.p.fast15=101
@@ -239,7 +258,7 @@ class StockLists(unittest.TestCase):
     def test_direction(self):
         from stocklists import passes
         self.assertTrue(passes('Long',95,'O=L',94,100))
-        self.assertFalse(passes('Long',95,'Near low',94,100))
+        self.assertTrue(passes('Long',95,'Near low',94,100))
         self.assertFalse(passes('Long',95,'O=L',95,100))
         self.assertTrue(passes('Short',93,'O=H',94,100))
         self.assertTrue(passes('Short',89,'O=H',94,100))
@@ -403,3 +422,41 @@ class TrendDelivery(unittest.TestCase):
                 s=dict(day='2026-12-22',total=100,coverage=100,fastCoverage=100,bar=t,fastTime=t,nifty=f'25,000  •  5m {bias}  •  15m {bias}')
                 notify.send('mock',s,lambda:now,Path(d))
             self.assertEqual(post.call_count,3)
+
+from types import SimpleNamespace
+import pandas as pd
+from vcp import bases,evaluate,scan
+import unittest
+class SwingBases(unittest.TestCase):
+ def setUp(self):
+  self.d=pd.Timestamp('2026-12-21',tz='Asia/Kolkata')
+  self.b=pd.DataFrame(dict(price=[99,101,101.4],o=[98,99,101],ema9=98,ema23=97,rising=True,dayHigh=[99.9,101.1,101.6],openRule='O=L',vwap=99,slotRV=2.,rank15=90.),index=pd.date_range(self.d+pd.Timedelta('9h30min'),periods=3,freq='15min'))
+  self.base=SimpleNamespace(window=20,pattern='VCP proxy',pivot=100,floor=97,rs=90,a=9,b=6,c=3,dry=.60)
+ def result(self):return evaluate('TEST',self.base,self.b,self.d)
+ def test_hold(self):
+  self.assertEqual(self.result()[0],'confirmed')
+  self.assertEqual(self.result()[1]['at'],'09:45')
+  self.b=self.b.iloc[:2];self.assertIn('awaiting',self.result()[1]['why'])
+ def test_lost(self):
+  self.b.loc[self.b.index[-1],'price']=99
+  self.assertIn('Support lost 10:00',self.result()[1]['why'])
+ def test_other(self):
+  for opening in ['Neither','O=H','Near low']:
+   self.b['openRule']=opening
+   self.assertEqual(self.result()[0],'confirmed')
+   self.assertEqual(self.result()[1]['opening'],opening)
+  self.b['openRule']=['O=L','O=L','Neither']
+  self.assertEqual(self.result()[0],'confirmed')
+ def test_weak_first(self):
+  self.b.loc[self.b.index[1],'slotRV']=1.
+  self.assertEqual(self.result()[0],'review')
+ def test_gap(self):
+  self.b.loc[self.b.index[0],'price']=101
+  self.assertEqual(self.result()[0],'review')
+ def test_pause(self):self.assertIn('pause',scan({}, {},self.d,218))
+ def test_month(self):
+  f=pd.DataFrame(dict(high=[100]*21,low=[90]*11+[94]*6+[97]*4,close=99,volume=[100]*17+[60]*4))
+  self.assertEqual(next(x for x in bases(f) if x['window']==20)['pattern'],'VCP proxy')
+ def test_close_review(self):
+  self.b=self.b.iloc[:2].copy();self.b.index=pd.date_range(self.d+pd.Timedelta('15h15min'),periods=2,freq='15min')
+  self.assertEqual(self.result()[0],'review')

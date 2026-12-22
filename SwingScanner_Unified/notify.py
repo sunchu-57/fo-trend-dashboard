@@ -49,10 +49,10 @@ def messages(s,now,sent=()):
     if v.get('ready') and not v.get('pause') and not v.get('preview') and v.get('session')==day and v.get('candle')==t and v.get('covered',0)>=total*.8:
         prev=(now.floor('15min')-timedelta(minutes=15)).strftime('%H:%M')
         for r in v.get('confirmed',[]):
-            if r.get('opening')=='O=L' and r.get('why')=='Held beyond first candle' and r.get('at')==prev:
+            if r.get('why')=='Held beyond first candle' and r.get('at')==prev:
                 add('SWING BUY',r,r['last'],r['rs'],r['rv'],r['pivot'],'Pivot',f'Break {prev} ₹{r["ref"]:.2f} · break ')
     if current and t=='15:00':
-        valid={r['symbol'] for r in lists.get('swing',[]) if r['opening']=='O=L' and r['direction']=='Swing / BTST'}
+        valid={r['symbol'] for r in lists.get('swing',[]) if r['direction']=='Swing / BTST'}
         rows={r['symbol']:r for r in s.get('rows',[]) if r['day']==day and r['bar']==t}
         for e in s.get('events',[]):
             sym=e['symbol']

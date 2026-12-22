@@ -20,7 +20,7 @@ def capture(book,s):
                 continue
             # Preserve earlier recorded trades and all exit handling.
             expected='O=L' if e['status']=='BUY' else 'O=H'
-            if key not in book and day>'2026-12-16' and e.get('opening')!=expected:continue
+            if strat=='Intraday' and e['changed']<='10:30' and key not in book and day>'2026-12-16' and e.get('opening')!=expected:continue
             row=book.setdefault(key,dict(strategy=strat,origin=e.get('source','Observed'),stock=sym,
                 side=e['status'],signal=day+' '+e['changed'],reference=round(e['price'],2),stop=e['sl'],
                 trigger='',why='',bars={},next=''))

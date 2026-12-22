@@ -96,7 +96,7 @@ def rank(frames,universe):
     return z
 
 def blockers(x,base=None,passed=False,volume=True):
-    rules=[(x.openRule=='O=L','Open must equal session low'),(x.bias5=='Bullish','5m EMA trend unconfirmed'),(x.bias15=='Bullish','15m EMA trend unconfirmed'),(x.rv5>=1,'5m volume below average'),(x.ready,'Low coverage'),(passed,'No confirmed hour'),
+    rules=[(x.bias5=='Bullish','5m EMA trend unconfirmed'),(x.bias15=='Bullish','15m EMA trend unconfirmed'),(x.rv5>=1,'5m volume below average'),(x.ready,'Low coverage'),(passed,'No confirmed hour'),
            (base is not None and x.price>base,'Not above watch price'),
            (x.price>x.vwap,'Below VWAP'),(x.price>x.ema23,'Below EMA23'),
            (x.rs>=80,'RS below 80'),(x.hold>=83,'VWAP hold below 10/12'),
@@ -157,7 +157,7 @@ def screen(frames,total):
         watch=g.between_time('10:15','14:15')
         if not watch.empty:
             # Separate broader watch list from stricter 15:00 paper signals.
-            watch=watch[(watch.openRule=='O=L')&watch.ready&(watch.price>watch.vwap)&(watch.price>watch.ema9)&
+            watch=watch[watch.ready&(watch.price>watch.vwap)&(watch.price>watch.ema9)&
                         (watch.gain>0)&watch.rising&(watch.rs>=80)&(watch.hold>=83)&
                         (watch.clv>=75)&(watch.distance<=2)]
         rec=recovery(g)
@@ -178,7 +178,7 @@ def screen(frames,total):
                 if h.price>base.price and h.price>h.vwap and h.rs>=80 and h.hold>=83 and h.clv>=70:
                     row.update(check=ht.strftime('%H:%M'),checkPrice=h.price,status='Held')
                 else:row.update(status='Weak')
-        if rec and g.loc[rec[1],'openRule']=='O=L':
+        if rec:
             _,when,_=rec
             row.update(reclaim=when.strftime('%H:%M'),reclaimed=g.loc[when,'price'],setup='Recovery')
             if row['status']=='Monitor':row['status']='Watching'

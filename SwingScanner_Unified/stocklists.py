@@ -23,8 +23,8 @@ def levels(f,day):
     return out
 
 def passes(side,p,op,level,year):
-    return round(p*100)*5>=round(year*100)*4 and ((side=='Long' and op=='O=L' and p>level) or
-                             (side=='Short' and op=='O=H' and p<level))
+    return round(p*100)*5>=round(year*100)*4 and ((side=='Long' and p>level) or
+                             (side=='Short' and p<level))
 
 def scan(history,frames,prior,board,t,total,review=False):
     day=t.normalize()
@@ -68,7 +68,7 @@ def scan(history,frames,prior,board,t,total,review=False):
             counts['trend']+=1
             if last.openRule==('O=L' if side=='Long' else 'O=H'):
                 counts['opening']+=1
-                if round(last.price*100)*5>=round(year*100)*4:counts['near']+=1
+            if round(last.price*100)*5>=round(year*100)*4:counts['near']+=1
         if side and passes(side,last.price,last.openRule,lv[side],year):
             output['beforeVolume']+=1
             d=1 if side=='Long' else -1
@@ -92,7 +92,7 @@ def scan(history,frames,prior,board,t,total,review=False):
             x=bars[i]
             if x.Index not in five:continue
             hit=intraday.entry(x,bars[i-1],bars[i-2],five[x.Index])
-            if not hit or not passes(side,x.price,x.openRule,lv[side],max(lv['year'],x.dayHigh)):continue
+            if not hit or hit['status']!=('BUY' if side=='Long' else 'SELL') or not passes(side,x.price,x.openRule,lv[side],max(lv['year'],x.dayHigh)):continue
             d=1 if side=='Long' else -1
             if d*(x.price-r['dEMA5'])<=0 or d*(x.price-x.vwap)<=0:continue
             if not all(d*(a.price-lv[side])>0 and d*(a.price-a.vwap)>0 for a in bars[i:]):continue

@@ -1,4 +1,4 @@
-Unified 4.4. Notification changes only. The desktop reads the current user's protected Discord webhook on each scan. Laptop and cloud-selected modes suppress local messages. Keep just one sender enabled.
+Unified 4.5. Swing and BTST allow any opening. Swing ready lists held VCP breakouts. First break is observation only. Intraday BUY requires open = low and SELL requires open = high through the 10:30 IST close. From the 10:45 close the opening is descriptive. Earlier failed entries are never promoted on the basis of a later scan. The desktop reads the current user's protected Discord webhook on each scan. Laptop and cloud-selected modes suppress local messages. Keep just one sender enabled.
 NIFTY sends the first aligned trend each day and subsequent changes of aligned direction. Mixed readings stay silent. Intraday alerts use newly qualified strict entries. Swing BUY requires the first 15-minute hold after a strict open-low break. BTST BUY requires both the 15:00 event and a strict long Swing/BTST row. Maximum three stocks per completed 15-minute close, swing then BTST then intraday. No old signals, watch alerts, orders or automatic exit management. A failed webhook post is not marked delivered.
 Optional automatic updates for an existing installation. Extract outside the scanner folder and run EnableUpdates.cmd once. This installs the release, restarts the scanner and enables SwingScanner Updates 5017. Disable that task in Task Scheduler to opt out. Trusted source: sunchu-57/fo-trend-dashboard branch swingscanner-unified-automation, folder SwingScanner_Unified. Anyone with write access to that branch can deliver code running under your Windows account. Checksums detect damaged files, not a compromised repository. Checks run at 07:30 and 17:30 IST and login when signed in. Weekdays 08:00 to 16:59 are skipped. Updates require Internet and can reopen the browser. Check update.log for results. Backups are under backup-* in the installation directory.
 Existing installations: extract the whole ZIP into a separate folder and run Update.cmd once. The scanner restarts. Refresh older tabs with Ctrl+F5.
@@ -20,7 +20,7 @@ If another application owns that port, the launcher reports a conflict.
 Scanner 3.10
 Desktop swing watch reproduces the top five continuation ranks at 15:00 and
 shows additional desktop shortlist or BTST rows separately. Watch ranks are
-independent of the strict opening and breakout rules. No paper board.
+independent of the strict breakout rules. No paper board.
 Strict scanner has Swing / BTST, Intraday BUY and Intraday SELL. Select
 a completed 15m time for a reconstruction with the prior daily basis.
 Intraday history shows local events. Devices do not share recorded events.

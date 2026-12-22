@@ -88,7 +88,7 @@ def combine(rows,frames,t,cutoff):
         b=f.loc[t]
         p=x['price']
         passed=(x['bias5']=='Bullish' and r['bias15']=='Bullish' and x['rv5']>=1 and b.rv>=1.5
-                and x['openRule']=='O=L' and p>max(b.ema23,x['vwap'],b.fast15))
+                and p>max(b.ema23,x['vwap'],b.fast15))
         v=dict(r,**x,confirmed=bool(passed),test='Passed' if passed else 'Blocked',
                bar=cutoff.strftime('%H:%M'),swingBar=r['bar'],swingPrice=r['price'],
                distance=float((p-b.ema9)/b.atr))

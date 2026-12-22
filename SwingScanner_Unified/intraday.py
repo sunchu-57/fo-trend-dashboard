@@ -40,7 +40,7 @@ def entry(x,prev,mother,b):
         inside=prev.h<=mother.h and prev.l>=mother.l and (prev.h<mother.h or prev.l>mother.l)
         contract=round(prev.h-prev.l,2)<round(mother.h-mother.l,2)
     for d,label,rule in [(1,'BUY','O=L'),(-1,'SELL','O=H')]:
-        if x.openRule!=rule or d*(p-round(x.o,2))<=0:continue
+        if (x.Index.strftime("%H:%M")<="10:30" and x.openRule!=rule) or d*(p-round(x.o,2))<=0:continue
         line=prev.dayHigh if d==1 else prev.dayLow
         prior=round(prev.h if d==1 else prev.l,2)
         if d*(p-line)<=0 or d*(p-prior)<=0:continue
@@ -58,7 +58,7 @@ def entry(x,prev,mother,b):
         if stop<=0 or d*(p-stop)<=0:continue
         return dict(status=label,price=p,sl=stop,rs=round(x.rs,2),
             volume=round(b['rv'],2),vol15=round(x.rv,2),level=line,
-            reason=' + '.join(setups),opening=rule,prior=prior,
+            reason=' + '.join(setups),opening=x.openRule,prior=prior,
             setupTime=prev.Index.strftime('%H:%M'),setupEMA=round(prev.fast15,4),
             benchmark='15m',setupRS=round(prev.rs,2),setupRV=round(prev.rv,2))
 

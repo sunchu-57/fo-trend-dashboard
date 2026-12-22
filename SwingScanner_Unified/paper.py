@@ -22,7 +22,7 @@ def capture(book,s):
     # Freeze the first observed decision, including an empty shortlist.
     if s['bar']>='15:00' and day not in book:
         picks=[dict(symbol=e['symbol'],ref=round(e['price'],2),stop=round(e['sl'],2))
-               for e in s['events'] if e['status']=='BUY' and e.get('opening')=='O=L']
+               for e in s['events'] if e['status']=='BUY']
         book[day]=dict(picks=sorted(picks,key=lambda p:p['symbol']),bars={},sales={},next='')
     for d,b in book.items():
         if d>day: continue

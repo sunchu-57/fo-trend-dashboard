@@ -83,7 +83,7 @@ for($i=0;$i -lt 175;$i++){
     Start-Sleep -Seconds 1
     try {
         $info=Invoke-RestMethod 'http://127.0.0.1:5017/automation' -TimeoutSec 2 -DisableKeepAlive
-        if($info.version -eq 'swing-4.4' -and $info.started){
+        if($info.version -eq 'swing-4.5' -and $info.started){
             $page=Invoke-WebRequest 'http://127.0.0.1:5017/' -UseBasicParsing -TimeoutSec 4
             if (!$page.Content.Contains('Unified chart sync retry 1')) {throw 'Waiting for current dashboard'}
             Write-Host "Scanner ready. PID $($info.pid). Discord configured = $($info.discord)" -ForegroundColor Green

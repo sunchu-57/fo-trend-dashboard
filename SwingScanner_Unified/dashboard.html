@@ -18,23 +18,25 @@
 #basepanel a{color:#72ebd2;cursor:pointer}
 #basepanel #basewhy{color:#ffcf8b;padding:8px 0}
 </style>
-<div class="strip"><h2>Swing bases &amp; breakouts · 4.4</h2><select id="basewindow" aria-label="Base duration"><option value="">All durations</option><option value="5">1 week · 5 sessions</option><option value="20">1 month · 20</option><option value="63">Quarter · 63</option><option value="125">Half year · 125</option><option value="240">Year · 240</option></select><input id="basequery" placeholder="Find NSE stock" size="16" aria-label="Find NSE stock"><button id="basecsv">CSV</button></div>
+<div class="strip"><h2>Swing bases &amp; breakouts · 4.5</h2><select id="basewindow" aria-label="Base duration"><option value="">All durations</option><option value="5">1 week · 5 sessions</option><option value="20">1 month · 20</option><option value="63">Quarter · 63</option><option value="125">Half year · 125</option><option value="240">Year · 240</option></select><input id="basequery" placeholder="Find NSE stock" size="16" aria-label="Find NSE stock"><button id="basecsv">CSV</button></div>
 <div id="basetime" class="small"></div><div id="basegroups" class="strip"></div>
 <div id="basewhy"></div><div style="overflow:auto;max-height:410px"><table><thead id="basehead"></thead><tbody id="basebody"></tbody></table></div>
 <details><summary id="basecounts">Coverage and exclusions</summary><div id="basereasons" style="max-height:260px;overflow:auto;white-space:pre-line"></div></details>
 <details><summary>How to read this list</summary>
 Daily watch works before the first 15m bar. Daily RS is provisional below 80% daily coverage. A blank last price means no matching 5m close. Gap uses the prior close if last is blank. The 5m volume ratio compares the last completed bar with the prior 20 bars. Daily watch observations never trigger a confirmation. The base uses completed daily bars before the scan date. Pivot is the highest high in that period. A stock can have several bases. The widths compare three consecutive high-to-low ranges, oldest first. A 5-session base alone does not establish a VCP. Dry volume compares the final segment with earlier sessions.
-<br>First break is the first 15-minute close above the pivot. A hold requires another completed close above both pivot and VWAP. A close back below either moves the setup to review. The original break time stays visible. A fresh move more than 2% above pivot is extended. Other openings are observations only. The final 15:30 candle is review only. All times IST. No orders.</details></section>
+<br>First break is the first 15-minute close above the pivot. A hold requires another completed close above both pivot and VWAP. A close back below either moves the setup to review. The original break time stays visible. A fresh move more than 2% above pivot is extended. All opening patterns qualify for swing evaluation. The opening column is informational. The final 15:30 candle is review only. All times IST. No orders.</details></section>
 <script>
 (()=>{
-const el=id=>document.getElementById('base'+id),groups={plan:'Daily watch',confirmed:'Strict O=L',watch:'Forming',other:'Other openings',review:'Review'};
+const el=id=>document.getElementById('base'+id),groups={held:'Swing ready',first:'First break',plan:'Daily watch',watch:'Forming',review:'Review'};
 let data={},tab='',rows=[],cols={};
 function cell(tr,type,value){let c=document.createElement(type);c.textContent=value??'—';tr.append(c);return c}
 function render(){
  const b=data.vcp||{},w=el('window').value,q=el('query').value.trim().toUpperCase();
  const loading=!b.dailyCount&&(!b.asof||!!b.progress);
- const filtered=k=>(b[k]||[]).filter(x=>(!w||String(x.window)===w)&&x.symbol.includes(q));
- if(!tab||(!b.ready&&!['plan'].includes(tab)))tab='plan';
+ const held=(b.confirmed||[]).filter(x=>x.why==='Held beyond first candle');
+ const first=(b.confirmed||[]).filter(x=>x.why==='First break · awaiting hold');
+ const filtered=k=>(k==='held'?held:k==='first'?first:b[k]||[]).filter(x=>(!w||String(x.window)===w)&&x.symbol.includes(q));
+ if(!tab||!b.ready)tab=b.ready?'held':'plan';
  el('time').textContent=b.asof?b.asof+' IST · daily through '+b.prior+' · daily '+b.dailyCount+'/'+b.total+' · 15m '+b.candle+' · '+b.covered+'/'+b.total+' matched · need '+b.required+(b.candle==='15:30'?' · Closing review':''):'Preparing prior daily history';
  const issue=Object.entries(b.issues||{}),excluded=Object.entries(b.excluded||{});
  if(b.progress)el('time').textContent=b.progress+(b.asof?' · '+el('time').textContent:'');
@@ -45,11 +47,11 @@ function render(){
  el('reasons').textContent=[...issue,...excluded].filter(([sym])=>sym.includes(q)).map(([s,r])=>s+' · '+r).join('\n')||'No recorded exclusions';
  el('groups').replaceChildren();
  for(const [k,label] of Object.entries(groups)){
- const button=cell(el('groups'),'button',label+' · '+(loading||(!b.ready&&k!=='plan')?'—':filtered(k).length));
+ const button=cell(el('groups'),'button',(k==='held'&&(b.candle==='15:30'||data.reviewOnly)?'Held · review':label)+' · '+(loading||(!b.ready&&k!=='plan')?'—':filtered(k).length));
  button.disabled=!b.ready&&k!=='plan';button.setAttribute('aria-pressed',String(tab===k));button.onclick=()=>{tab=k;render()}}
  rows=filtered(tab);
  let missing=b.eligible?Object.keys(b.eligible).filter(n=>b.eligible[n]<b.total*.8):[];
- el('why').textContent=(b.pause?b.pause+' · ':'')+(missing.length?'Coverage below 80% for '+missing.join(', ')+' sessions. ':'')+(b.issues?.[q]||b.excluded?.[q]||(!rows.length?(q?'No match in this tab. Check the other tabs or coverage.':'No setups in this group.'):(tab==='plan'?'Daily candidates only · see Strict O=L for confirmed breaks.':tab==='watch'?'Watch the pivot. No confirmed breakout yet.':tab==='confirmed'?'Check hold status before interpreting the move.':'Research only · excluded from strict results.')));
+ el('why').textContent=(b.pause?b.pause+' · ':'')+(missing.length?'Coverage below 80% for '+missing.join(', ')+' sessions. ':'')+(b.issues?.[q]||b.excluded?.[q]||(!rows.length?(q?'No match in this tab. Check the other tabs or coverage.':'No setups in this group.'):(tab==='plan'?'Daily candidates only · see Swing ready for sustained breakouts.':tab==='watch'?'Watch the pivot. No confirmed breakout yet.':tab==='held'?(b.candle==='15:30'||data.reviewOnly?'Session review only.':'Held above pivot and VWAP. Check the latest price and scan time.'):tab==='first'?'Awaiting the next completed 15m candle.':'Research only · excluded from strict results.')));
  if(loading)el('why').textContent=b.progress?'Loading · setup count pending':b.pause||'Waiting for daily history';
  else if(!b.dailyCount)el('why').textContent=b.pause||'Daily history unavailable';
  if(b.preview)el('time').textContent='Daily preview · through '+b.prior+' · '+b.dailyCount+'/'+b.total+' · '+(b.progress||'Intraday checks pending');
@@ -71,7 +73,7 @@ el('window').onchange=render;el('query').oninput=render;window.showBases=x=>{dat
 <div id="hint" class="dim" style="margin:14px 0"></div>
 <div class="panel"><table><thead></thead><tbody id="stocks"></tbody></table><div id="empty" class="dim"></div></div>
 <p class="dim">Completed candles · IST · High relative volume does not establish institutional participation. No orders.</p>
-<details><summary>Strict scanner rules</summary><p>Daily EMA5, EMA9 and EMA23 trend with at least four of five EMA9 holds and top or bottom 20% daily RS. Exactly open = low for longs or open = high for shorts. Price must be within 20% of the 52-week high and beyond the prior 20-session high or low, including a breakout held from the last five sessions. Bearish swings are separate from long BTST candidates.</p><p>Swing uses a directional 15m breakout on at least 1.5× normal same-time volume. After 15:15 only closing windows count. Intraday requires contraction, an untouched EMA5 setup, a fresh session extreme, sustained RS and volume of at least 1× then 1.5× the prior 20-bar average. A close back through VWAP or the major level removes the stock. After close these lists are session reviews.</p></details>
+<details><summary>Strict scanner rules</summary><p>Daily EMA5, EMA9 and EMA23 trend with at least four of five EMA9 holds and top or bottom 20% daily RS. Intraday signals through 10:30 IST require open = low for BUY or open = high for SELL. Later intraday signals and all swing and BTST setups allow any opening. Price must be within 20% of the 52-week high and beyond the prior 20-session high or low, including a breakout held from the last five sessions. Bearish swings are separate from long BTST candidates.</p><p>Swing uses a directional 15m breakout on at least 1.5× normal same-time volume. After 15:15 only closing windows count. Intraday requires contraction, an untouched EMA5 setup, a fresh session extreme, sustained RS and volume of at least 1× then 1.5× the prior 20-bar average. A close back through VWAP or the major level removes the stock. After close these lists are session reviews.</p></details>
 <details><summary id="missing">Coverage details</summary><div id="issues"></div></details><p><button id="stopService">Stop scanner</button></p></main><style>
 #chart{position:fixed;inset:0;z-index:40;background:#080f18;color:#dfeaf5;overflow:auto;font-variant-numeric:tabular-nums}
 #chart[hidden]{display:none}#chart *{box-sizing:border-box}
@@ -177,17 +179,17 @@ function draw(){
  $('#export').disabled=!visible.length;
  $('#hint').textContent=!data.bar?'No completed scan loaded':browsing?data.day+' · Top '+watch.filter(r=>r.swingRank).length+' swing watch · 11:15–15:00 IST, then frozen · '+watch.filter(r=>r.buy).length+' desktop BTST entries · Watch prices are observations only. Select Strict scanner for qualified stocks.':
  log?'Session events from the displayed scanner, including closed setups. Replay uses reconstructed candles. References only.':
- lists.asof?lists.asof+' IST · '+lists.coverage+'/'+data.dailyTotal+' covered · Daily basis '+(mode||box.value?data.rows?.find(r=>r.dDate)?.dDate||'prior session':lists.baseline)+(c&&!mode&&lists.coverage>=data.dailyTotal*.8?' · Trend '+c.trend+' → opening '+c.opening+' → within 20% '+c.near+' → level '+lists.beforeVolume+' → confirmed '+lists.swing.length:''):'Waiting for completed session data';
+ lists.asof?lists.asof+' IST · '+lists.coverage+'/'+data.dailyTotal+' covered · Daily basis '+(mode||box.value?data.rows?.find(r=>r.dDate)?.dDate||'prior session':lists.baseline)+(c&&!mode&&lists.coverage>=data.dailyTotal*.8?' · Trend '+c.trend+' → within 20% '+c.near+' → level '+lists.beforeVolume+' → confirmed '+lists.swing.length:''):'Waiting for completed session data';
  $('#stocks').closest('table').querySelector('thead').replaceChildren();let h=$('#stocks').closest('table').querySelector('thead').insertRow();Object.values(columns).forEach(v=>put(h,'th',v));
  $('#stocks').replaceChildren();
  for(const r of visible){
  const tr=$('#stocks').insertRow();
  for(const [k,v] of Object.entries(columns)){
- const value=r[k];const cell=put(tr,'td',typeof value==='number'?value.toFixed(2):value||'—',k==='direction'?(r.opening==='O=L'?'green':'red'):'');
+ const value=r[k];const cell=put(tr,'td',typeof value==='number'?value.toFixed(2):value||'—',k==='direction'?(['BUY','Swing / BTST','Long'].includes(r.direction)?'green':'red'):'');
  if(k==='symbol'){cell.textContent='';let a=put(cell,'a',value);a.href='#chart';a.onclick=e=>{e.preventDefault();charts.open(value,mode||browsing||box.value?'15m':'1d')}}
  }}
  $('#empty').hidden=!!visible.length;
- $('#empty').textContent=!data.bar?'No saved results found. The next successful session scan will appear here.':query?'No matching stock in this view.':browsing?'No desktop watch or shortlist yet. The first watch check is at 11:15 IST.':log?'No recorded events for this side from this source.':!lists.asof?'Waiting for today’s scan.':lists.coverage<data.dailyTotal*.8?'Coverage below 80%. Lists suspended.':query?'No match in the qualified list.':mode?'No stock passed every intraday rule.':'No swing passed all checks. '+(lists.beforeVolume||0)+' passed the daily, opening and level filters before candle confirmation.';
+ $('#empty').textContent=!data.bar?'No saved results found. The next successful session scan will appear here.':query?'No matching stock in this view.':browsing?'No desktop watch or shortlist yet. The first watch check is at 11:15 IST.':log?'No recorded events for this side from this source.':!lists.asof?'Waiting for today’s scan.':lists.coverage<data.dailyTotal*.8?'Coverage below 80%. Lists suspended.':query?'No match in the qualified list.':mode?'No stock passed every intraday rule.':'No swing passed all checks. '+(lists.beforeVolume||0)+' passed the daily and level filters before candle confirmation.';
 }
 function studies(raw){
  const bars=raw.map(([dt,o,h,l,c,v,vw,e9,e23,rv,hold,clv])=>({dt,o,h,l,c,v,vw,e9,e23,rv,hold,clv,day:dt.slice(0,10),time:dt.slice(11)}));

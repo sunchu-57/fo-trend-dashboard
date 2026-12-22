@@ -18,7 +18,7 @@ def enrich(b,f):
         b['slow'+suffix]=d
         b['side'+suffix]=pd.Series(np.select([c>np.maximum(a,d),c<np.minimum(a,d)],['Above both','Below both'],default='In zone'),index=c.index)
         b['bias'+suffix]=pd.Series(np.select([(c>a)&(a>d)&(d>d.shift()),(c<a)&(a<d)&(d<d.shift())],['Bullish','Bearish'],default='Mixed'),index=c.index)
-    b['aligned']=(b.bias5=='Bullish')&(b.bias15=='Bullish')&(b.openRule=='O=L')
+    b['aligned']=(b.bias5=='Bullish')&(b.bias15=='Bullish')
     b['confirmed']=b.aligned&(b.rv5>=1.0)&(b.rv>=1.5)
 
 def evidence(x):

@@ -20,7 +20,6 @@ def reasons(r):
         else:fail.append('No 15m watch')
     if r.get('bias5','Bullish')!='Bullish':fail.append('5m EMA')
     if r.get('bias15','Bullish')!='Bullish':fail.append('15m EMA')
-    if r.get('openRule')!='O=L':fail.append('Open must equal session low')
     if r.get('rv5',1)<1:fail.append('5m vol <1×')
     if r['rv']<1.5:fail.append('15m vol <1.5×')
     if not r.get('confirmed',False) and not fail:fail.append('Below support')

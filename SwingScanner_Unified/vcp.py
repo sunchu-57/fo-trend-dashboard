@@ -69,15 +69,12 @@ def evaluate(s,r,b,day):
     if i and x.price<=b.dayHigh.iloc[i-1]:reasons.append('Below earlier high')
     if not np.isfinite(x.slotRV) or x.slotRV<1.5:reasons.append('Volume <1.5x or missing')
     if x.price>pivot*1.02:reasons.append('Over 2% extended')
-    if reasons and x.openRule!='O=L':reasons.append('Open differs from low')
-    row['passed']=not reasons and x.openRule=='O=L'
+    row['passed']=not reasons
     tail=b.iloc[i+1:]
     lost=tail[(tail.price.round(2)<=pivot)|(tail.price<=tail.vwap)]
     if len(lost):reasons.append('Support lost '+lost.index[0].strftime('%H:%M'))
     elif last.price>pivot*1.02 and not reasons:reasons.append('Now extended')
-    elif x.openRule=='O=L' and last.openRule!='O=L' and not reasons:reasons.append('Opening low broken')
     if reasons:return 'review',dict(row,why=' · '.join(reasons))
-    if x.openRule!='O=L':return 'other',dict(row,why='Open differs from low · observation only')
     return 'confirmed',dict(row,why='First break · awaiting hold' if i==len(b)-1 else 'Held beyond first candle')
 
 def scan(history,frames,t,total):
