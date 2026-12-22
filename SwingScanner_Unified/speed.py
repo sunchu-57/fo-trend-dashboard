@@ -54,7 +54,7 @@ def eligible(n,minutes):
 
 def monitor_quote(symbol,ticker,cutoff):
     try:
-        span='5d' if symbol!='NIFTY 50' and opening.need_history(symbol,cutoff) else '1d'
+        span='5d' if opening.source=='Yahoo' and symbol!='NIFTY 50' and opening.need_history(symbol,cutoff) else '1d'
         url='https://query1.finance.yahoo.com/v8/finance/chart/'+quote(ticker,safe='')+f'?range={span}&interval=1m'
         response=requests.get(url,headers={'User-Agent':'Mozilla/5.0'},timeout=6)
         response.raise_for_status()
@@ -66,7 +66,7 @@ def monitor_quote(symbol,ticker,cutoff):
             if end>cutoff:continue
             if end.date()!=cutoff.date() or not '09:15'<end.strftime('%H:%M')<='15:30':return
             early=end.strftime('%H:%M')<='10:30'
-            if early and end==cutoff:opening.observe(symbol,a,end)
+            if early and end==cutoff and opening.source=='Yahoo':opening.observe(symbol,a,end)
             op=opening_low(a,end) if early else None
             with price_lock:
                 if early and end>=morning_prices.get(symbol,(end,None,None))[0]:

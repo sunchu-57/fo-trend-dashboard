@@ -1,7 +1,7 @@
 import uds, ledger as strategy_ledger
 import market, sys, notify
 import intraday,dailytrend,stocklists
-import speed,opening
+import speed,opening,openfeed
 import single, standby, session_view
 link=standby.Link()
 import feed
@@ -203,6 +203,9 @@ def worker():
     global status,busy,state,HOOK,delivery
     watch,source=build_nse_fno_watchlist()
     with opening.lock:opening.symbols.update(watch)
+    if openfeed.TOKEN:
+        opening.source='Upstox'
+        threading.Thread(target=openfeed.monitor,args=(watch,),daemon=True).start()
     threading.Thread(target=opening.alerts,args=(lambda:HOOK,DATA),daemon=True).start()
     threading.Thread(target=speed.monitor,args=(watch,lambda:state),daemon=True).start()
     last=''

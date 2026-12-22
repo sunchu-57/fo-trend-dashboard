@@ -6,10 +6,10 @@
 <div class="info"><strong id="nifty" class="green"></strong><div id="status">Connecting…</div><div class="dim" id="feed"></div></div>
 <section hidden id="momentum" style="background:#101f2f;border:1px solid #284459;border-radius:14px;margin:16px 0;padding:16px">
 <div style="display:flex;gap:15px;align-items:center;flex-wrap:wrap"><strong style="color:#65ebca;font-size:19px">Opening momentum · F&amp;O</strong>
-<select id="momentumSide" aria-label="Opening direction"><option value="">BUY + SELL</option><option>BUY</option><option>SELL</option></select>
+<select id="momentumSide" aria-label="Opening direction"><option value="">BUY + SELL</option><option>BUY</option><option>SELL</option><option value="Watch">O=L / O=H watch</option></select>
 <span id="momentumStatus"></span></div>
-<div style="overflow:auto;max-height:295px;margin:10px 0"><table><thead><tr><th>Stock</th><th>Signal</th><th>1m close IST</th><th>Reference ₹</th><th>Opening</th><th>Open ₹</th><th>VWAP ₹</th><th>Volume ×</th><th>From open %</th><th>Daily RS</th></tr></thead><tbody id="momentumRows"></tbody></table></div>
-<div class="dim">09:15–10:30 IST · Completed 1m stock candles · Rows disappear when conditions fail. Volume compares cumulative shares with the same time in prior sessions. No daily RS minimum. No orders.</div></section>
+<div style="overflow:auto;max-height:295px;margin:10px 0"><table><thead><tr><th>Stock</th><th>Signal</th><th>1m close IST</th><th>Reference ₹</th><th>Opening</th><th>Open ₹</th><th>VWAP ₹</th><th>Volume ×</th><th>From open %</th><th>Daily RS</th><th>Checks</th></tr></thead><tbody id="momentumRows"></tbody></table></div>
+<div class="dim">09:15–10:30 IST · Completed 1m stock candles · O=L / O=H watch includes all opening candidates for observation. Use BUY + SELL for qualified stocks only. Missing volume blocks signals. Held means two consecutive qualifying closes. Extended means over 2% from open. Neither label filters signals. No orders.</div></section>
 <section id="basepanel">
 <style>
 #basepanel{border:1px solid #284459;background:#101f2f;border-radius:14px;padding:16px;margin:16px 0;color:#e6f1fa;font:14px/1.55 system-ui}
@@ -24,7 +24,7 @@
 #basepanel a{color:#72ebd2;cursor:pointer}
 #basepanel #basewhy{color:#ffcf8b;padding:8px 0}
 </style>
-<div class="strip"><h2>Swing bases &amp; breakouts · 4.7</h2><select id="basewindow" aria-label="Base duration"><option value="">All durations</option><option value="5">1 week · 5 sessions</option><option value="20">1 month · 20</option><option value="63">Quarter · 63</option><option value="125">Half year · 125</option><option value="240">Year · 240</option></select><input id="basequery" placeholder="Find NSE stock" size="16" aria-label="Find NSE stock"><button id="basecsv">CSV</button></div>
+<div class="strip"><h2>Swing bases &amp; breakouts · 4.8</h2><select id="basewindow" aria-label="Base duration"><option value="">All durations</option><option value="5">1 week · 5 sessions</option><option value="20">1 month · 20</option><option value="63">Quarter · 63</option><option value="125">Half year · 125</option><option value="240">Year · 240</option></select><input id="basequery" placeholder="Find NSE stock" size="16" aria-label="Find NSE stock"><button id="basecsv">CSV</button></div>
 <div id="basetime" class="small"></div><div id="basegroups" class="strip"></div>
 <div id="basewhy"></div><div style="overflow:auto;max-height:410px"><table><thead id="basehead"></thead><tbody id="basebody"></tbody></table></div>
 <section id="basemorning" hidden style="margin-top:16px"><strong>Morning O=L · 09:15–10:30 IST · Observation only</strong>
@@ -552,14 +552,16 @@ if(location.pathname==='/chart')charts.independent();else update();
  function drawOpen(){
    panel.hidden=!latest.active;body.replaceChildren();
    if(panel.hidden)return;
-   const rows=latest.rows.filter(x=>!side.value||x.side===side.value);
-   status.textContent=latest.error?'Feed unavailable · signals cleared':!latest.at?'Waiting for the first completed minute':latest.at+' IST · '+latest.checked+'/'+latest.total+' checked · '+rows.length+' matches'+(latest.checked<latest.total*.8?' · Partial coverage':'')+(latest.delivery?' · Discord '+latest.delivery:'');
+   const watch=latest.rows.length;
+   side.options[3].textContent='O=L / O=H watch ('+watch+')';
+   const rows=side.value==='Watch'?latest.rows.map(x=>({...x,side:'Watch'})):latest.rows.filter(x=>side.value?x.side===side.value:x.side!=='Watch');
+   status.textContent=latest.error?'Feed unavailable · signals cleared':!latest.at?'Waiting for the first completed minute':(latest.source||'')+' '+latest.at+' IST · '+(latest.received??latest.checked)+'/'+latest.total+' assessed · '+rows.length+' shown'+(latest.missing?' · '+latest.missing+' missing volume data → see watch':'')+(latest.checked<latest.total*.8?' · Partial coverage':'')+(latest.note?' · '+latest.note:'')+(latest.delivery?' · Discord '+latest.delivery:'');
    for(const x of rows){
      const tr=body.insertRow(),a=document.createElement('a');
      a.href='https://www.tradingview.com/chart/?symbol=NSE%3A'+encodeURIComponent(x.symbol)+'&interval=1';a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.symbol;tr.insertCell().append(a);
-     for(const key of ['side','at','price','rule','opening','vwap','volume','change','rs']){
+     for(const key of ['side','at','price','rule','opening','vwap','volume','change','rs','reason']){
        const cell=tr.insertCell();cell.textContent=typeof x[key]==='number'?x[key].toFixed(2):(x[key]??'—');
-       if(key==='side')cell.style.color=x.side==='BUY'?'#65ebca':'#ff8899';
+       if(key==='side'&&x.side!=='Watch')cell.style.color=x.side==='BUY'?'#65ebca':'#ff8899';
      }
    }
  }

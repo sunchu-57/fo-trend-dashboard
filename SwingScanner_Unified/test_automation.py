@@ -538,3 +538,31 @@ class OpeningMomentum(unittest.TestCase):
         self.assertEqual([r['symbol'] for r in self.o.picks(s,sent)],[1,2])
         sent['minutes'].append('09:16')
         self.assertFalse(self.o.picks(s,sent))
+    def test_missing_volume_is_watch_only(self):
+        self.q['volume'][-1]=0
+        self.o.observe('M&M',self.a,self.t)
+        snap=self.o.snapshot(self.t+pd.Timedelta(seconds=15))
+        self.assertEqual(snap['rows'][0]['side'],'Watch')
+        self.assertEqual(snap['missing'],1)
+        self.assertEqual(snap['checked'],0)
+        snap['checked']=1
+        self.assertFalse(self.o.picks(snap,dict(minutes=[],symbols=[])))
+    def test_reversal_and_volume(self):
+        self.q['volume'][-1]=140
+        self.assertEqual(self.o.assess('x',self.a,self.t,[[100]]*3)['side'],'Watch')
+        self.q['low'][-1]=99
+        self.assertEqual(self.o.assess('x',self.a,self.t,[[100]]*3),{})
+    def test_upstox_candles(self):
+        import openfeed
+        rows=[['2026-12-22T09:16:00+05:30',103,105,102,104,240],['2026-12-22T09:15:00+05:30',100,104,100,103,210]]
+        data=openfeed.series(rows)
+        with self.assertRaises(ValueError):openfeed.series(rows*2)
+        r=self.o.assess('x',data,self.t+pd.Timedelta(minutes=1),[[100,200]]*3)
+        self.assertEqual(r['side'],'BUY')
+        self.assertEqual(r['reason'],'Held 2 minutes · Extended')
+        self.assertEqual(r['volume'],2.25)
+    def test_request_budget(self):
+        from openfeed import Limit
+        lim=Limit()
+        self.assertEqual(sum(lim.allow(0) for _ in range(100)),25)
+        self.assertTrue(lim.allow(2))

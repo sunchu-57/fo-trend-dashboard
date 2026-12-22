@@ -9,6 +9,8 @@ history={}
 observed={}
 symbols=set()
 delivery=''
+source='Yahoo'
+feed_note=''
 
 def active(t):
     return t.weekday()<5 and '09:15'<=t.strftime('%H:%M')<='10:30'
@@ -19,7 +21,7 @@ def need_history(sym,t):
 def baseline(data,t):
     start=int(t.replace(hour=9,minute=15,second=0,microsecond=0).timestamp())
     sessions={}
-    for stamp,v in zip(data['timestamp'],data['indicators']['quote'][0]['volume']):
+    for stamp,v in zip(data['timestamp'],data['indicators']['quote'][0].get('volume') or []):
         if stamp>=start or stamp%60:continue
         idx=((stamp-start)%86400)//60
         if idx<75 and v is not None and math.isfinite(v) and v>=0:
@@ -65,6 +67,39 @@ def evaluate(sym,data,end,prior):
                 opening=op,rule='O=L' if d==1 else 'O=H',vwap=round(vw,2),volume=math.floor(rv*100)/100,
                 change=round((c/op-1)*100,2))
 
+def assess(sym,data,end,prior):
+    # Empty dict means the opening condition has irreversibly failed.
+    start=int(end.replace(hour=9,minute=15,second=0,microsecond=0).timestamp())
+    n=(int(end.timestamp())-start)//60
+    ticks=data['timestamp']
+    if start not in ticks or not 1<=n<=75:return None
+    p=ticks.index(start)
+    if ticks[p:p+n]!=list(range(start,start+n*60,60)):return None
+    q=data['indicators']['quote'][0]
+    bars=[]
+    for i in range(p,p+n):
+        o,h,l,c=[round(q[k][i],2) for k in ('open','high','low','close')]
+        if not (0<l<=min(o,c)<=max(o,c)<=h and all(math.isfinite(x) for x in (o,h,l,c))):return None
+        bars.append((o,h,l,c))
+    op=bars[0][0]
+    lo=op==min(x[2] for x in bars)
+    hi=op==max(x[1] for x in bars)
+    if not (lo or hi):return {}
+    first=(q.get('volume') or [None]*len(ticks))[p]
+    price=bars[-1][3]
+    watch=dict(symbol=sym,side='Watch',at=end.strftime('%H:%M'),price=price,opening=op,
+               rule='O=L=H' if lo and hi else 'O=L' if lo else 'O=H',change=round((price/op-1)*100,2))
+    if not first or not math.isfinite(first) or first<0:return dict(watch,reason='Opening volume missing')
+    good=[x for x in prior if x and x[0]>0]
+    row=evaluate(sym,data,end,good)
+    if row is None:return dict(watch,reason='Volume history incomplete')
+    if not row:
+        total=sum(q['volume'][p:p+n])
+        rv=total/statistics.median(x[n-1] for x in good if len(x)>=n and x[n-1]>0)
+        return dict(watch,volume=math.floor(rv*100)/100,reason='Volume below 1.5×' if rv<1.5 else 'Momentum check failed')
+    held=n>1 and bool(evaluate(sym,data,end-timedelta(minutes=1),good))
+    return dict(row,reason=('Held 2 minutes' if held else 'Single minute')+(' · Extended' if abs(row['change'])>2 else ''))
+
 def observe(sym,data,end):
     if not active(end) or sym=='NIFTY 50':return
     try:
@@ -74,7 +109,7 @@ def observe(sym,data,end):
                 with lock:history[sym]=(end.date(),prior)
         else:
             with lock:prior=history[sym][1]
-        row=evaluate(sym,data,end,prior)
+        row=assess(sym,data,end,prior)
     except (ValueError,KeyError,IndexError,TypeError,ArithmeticError):row=None
     with lock:
         if sym not in observed or observed[sym][0]<=end:observed[sym]=(end,row)
@@ -82,22 +117,24 @@ def observe(sym,data,end):
 def snapshot(now):
     if not active(now):return {'active':False}
     end=(now-timedelta(seconds=10)).replace(second=0,microsecond=0)
-    rows=[];checked=0
+    rows=[];checked=0;missing=0;received=0
     with lock:
         for sym in symbols:
             stamp,r=observed.get(sym,(None,None))
             if stamp!=end or r is None:continue
-            checked+=1
+            received+=1
+            if r and r.get('reason') in ('Opening volume missing','Volume history incomplete'):missing+=1
+            else:checked+=1
             if r:rows.append(r)
         total=len(symbols)
-    rows.sort(key=lambda x:(-x['volume'],-abs(x['change']),x['symbol']))
+    rows.sort(key=lambda x:(x['side']=='Watch',-x.get('volume',0),-abs(x['change']),x['symbol']))
     return dict(active=True,at=end.strftime('%H:%M') if end.hour*60+end.minute>555 else None,
-                total=total,checked=checked,rows=rows,delivery=delivery)
+                total=total,checked=checked,rows=rows,delivery=delivery,received=received,missing=missing,source=source,note=feed_note)
 
 def picks(s,sent):
     if not s.get('at') or not s['total'] or s['checked']<.8*s['total'] or s['at'] in sent['minutes']:return []
     remaining=3-len(sent['symbols'])
-    return [x for x in s['rows'] if x['symbol'] not in sent['symbols'] and x['volume']>=2][:max(0,remaining)]
+    return [x for x in s['rows'] if x.get('side')!='Watch' and x['symbol'] not in sent['symbols'] and x['volume']>=2][:max(0,remaining)]
 
 def alerts(gethook,folder):
     global delivery
