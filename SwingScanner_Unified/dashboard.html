@@ -18,17 +18,20 @@
 #basepanel a{color:#72ebd2;cursor:pointer}
 #basepanel #basewhy{color:#ffcf8b;padding:8px 0}
 </style>
-<div class="strip"><h2>Swing bases &amp; breakouts · 4.5</h2><select id="basewindow" aria-label="Base duration"><option value="">All durations</option><option value="5">1 week · 5 sessions</option><option value="20">1 month · 20</option><option value="63">Quarter · 63</option><option value="125">Half year · 125</option><option value="240">Year · 240</option></select><input id="basequery" placeholder="Find NSE stock" size="16" aria-label="Find NSE stock"><button id="basecsv">CSV</button></div>
+<div class="strip"><h2>Swing bases &amp; breakouts · 4.6</h2><select id="basewindow" aria-label="Base duration"><option value="">All durations</option><option value="5">1 week · 5 sessions</option><option value="20">1 month · 20</option><option value="63">Quarter · 63</option><option value="125">Half year · 125</option><option value="240">Year · 240</option></select><input id="basequery" placeholder="Find NSE stock" size="16" aria-label="Find NSE stock"><button id="basecsv">CSV</button></div>
 <div id="basetime" class="small"></div><div id="basegroups" class="strip"></div>
 <div id="basewhy"></div><div style="overflow:auto;max-height:410px"><table><thead id="basehead"></thead><tbody id="basebody"></tbody></table></div>
+<section id="basemorning" hidden style="margin-top:16px"><strong>Morning O=L · 09:15–10:30 IST · Observation only</strong>
+<div id="basemessage" class="small"></div>
+<div style="overflow:auto;max-height:270px"><table><thead><tr><th>Stock</th><th>Open = Low ₹</th><th>Last ₹</th><th>1m IST</th><th>Daily RS</th><th>Sessions</th><th>Pivot ₹</th></tr></thead><tbody id="baseearly"></tbody></table></div></section>
 <details><summary id="basecounts">Coverage and exclusions</summary><div id="basereasons" style="max-height:260px;overflow:auto;white-space:pre-line"></div></details>
 <details><summary>How to read this list</summary>
-Daily watch works before the first 15m bar. Daily RS is provisional below 80% daily coverage. A blank last price means no matching 5m close. Gap uses the prior close if last is blank. The 5m volume ratio compares the last completed bar with the prior 20 bars. Daily watch observations never trigger a confirmation. The base uses completed daily bars before the scan date. Pivot is the highest high in that period. A stock can have several bases. The widths compare three consecutive high-to-low ranges, oldest first. A 5-session base alone does not establish a VCP. Dry volume compares the final segment with earlier sessions.
+Morning O=L shows daily candidates whose opening price still equals the session low on completed 1m candles. These observations do not trigger alerts. The CSV button exports the selected main list only. Daily watch works before the first 15m bar. Daily RS is provisional below 80% daily coverage. A blank last price means no matching 5m close. Gap uses the prior close if last is blank. The 5m volume ratio compares the last completed bar with the prior 20 bars. Daily watch observations never trigger a confirmation. The base uses completed daily bars before the scan date. Pivot is the highest high in that period. A stock can have several bases. The widths compare three consecutive high-to-low ranges, oldest first. A 5-session base alone does not establish a VCP. Dry volume compares the final segment with earlier sessions.
 <br>First break is the first 15-minute close above the pivot. A hold requires another completed close above both pivot and VWAP. A close back below either moves the setup to review. The original break time stays visible. A fresh move more than 2% above pivot is extended. All opening patterns qualify for swing evaluation. The opening column is informational. The final 15:30 candle is review only. All times IST. No orders.</details></section>
 <script>
 (()=>{
 const el=id=>document.getElementById('base'+id),groups={held:'Swing ready',first:'First break',plan:'Daily watch',watch:'Forming',review:'Review'};
-let data={},tab='',rows=[],cols={};
+let data={},tab='',rows=[],cols={},wasMorning=false;
 function cell(tr,type,value){let c=document.createElement(type);c.textContent=value??'—';tr.append(c);return c}
 function render(){
  const b=data.vcp||{},w=el('window').value,q=el('query').value.trim().toUpperCase();
@@ -36,7 +39,21 @@ function render(){
  const held=(b.confirmed||[]).filter(x=>x.why==='Held beyond first candle');
  const first=(b.confirmed||[]).filter(x=>x.why==='First break · awaiting hold');
  const filtered=k=>(k==='held'?held:k==='first'?first:b[k]||[]).filter(x=>(!w||String(x.window)===w)&&x.symbol.includes(q));
- if(!tab||!b.ready)tab=b.ready?'held':'plan';
+ const m=data.morning;
+ if(m&&!wasMorning)tab='held';
+ wasMorning=!!m;
+ if(!tab||(!b.ready&&!(m&&tab==='held')))tab=b.ready?'held':'plan';
+ const early=(m?.rows||[]).filter(x=>(!w||String(x.window)===w)&&x.symbol.includes(q));
+ el('morning').hidden=!m||tab!=='held';
+ el('early').replaceChildren();
+ if(m){
+   el('message').textContent=m.at==='09:15'?'Waiting for the first 1m close at 09:16 IST.':!m.total?'No current daily candidates available.':m.checked+'/'+m.total+' daily candidates checked · '+new Set(early.map(r=>r.symbol)).size+' matching stocks · incomplete or stale quotes excluded';
+   for(const x of early){
+     const tr=el('early').insertRow(),a=cell(cell(tr,'td',''),'a',x.symbol);
+     a.href='#chart';a.onclick=e=>{e.preventDefault();charts.independentMorning(x.symbol)};
+     for(const k of ['opening','last','at','daily','window','pivot'])cell(tr,'td',x[k]);
+   }
+ }
  el('time').textContent=b.asof?b.asof+' IST · daily through '+b.prior+' · daily '+b.dailyCount+'/'+b.total+' · 15m '+b.candle+' · '+b.covered+'/'+b.total+' matched · need '+b.required+(b.candle==='15:30'?' · Closing review':''):'Preparing prior daily history';
  const issue=Object.entries(b.issues||{}),excluded=Object.entries(b.excluded||{});
  if(b.progress)el('time').textContent=b.progress+(b.asof?' · '+el('time').textContent:'');
@@ -48,7 +65,7 @@ function render(){
  el('groups').replaceChildren();
  for(const [k,label] of Object.entries(groups)){
  const button=cell(el('groups'),'button',(k==='held'&&(b.candle==='15:30'||data.reviewOnly)?'Held · review':label)+' · '+(loading||(!b.ready&&k!=='plan')?'—':filtered(k).length));
- button.disabled=!b.ready&&k!=='plan';button.setAttribute('aria-pressed',String(tab===k));button.onclick=()=>{tab=k;render()}}
+ if(m&&k==='held')button.textContent+=' · O=L '+new Set(early.map(r=>r.symbol)).size;button.disabled=!b.ready&&k!=='plan'&&!(m&&k==='held');button.setAttribute('aria-pressed',String(tab===k));button.onclick=()=>{tab=k;render()}}
  rows=filtered(tab);
  let missing=b.eligible?Object.keys(b.eligible).filter(n=>b.eligible[n]<b.total*.8):[];
  el('why').textContent=(b.pause?b.pause+' · ':'')+(missing.length?'Coverage below 80% for '+missing.join(', ')+' sessions. ':'')+(b.issues?.[q]||b.excluded?.[q]||(!rows.length?(q?'No match in this tab. Check the other tabs or coverage.':'No setups in this group.'):(tab==='plan'?'Daily candidates only · see Swing ready for sustained breakouts.':tab==='watch'?'Watch the pivot. No confirmed breakout yet.':tab==='held'?(b.candle==='15:30'||data.reviewOnly?'Session review only.':'Held above pivot and VWAP. Check the latest price and scan time.'):tab==='first'?'Awaiting the next completed 15m candle.':'Research only · excluded from strict results.')));
@@ -476,7 +493,7 @@ $('#tickerForm').onsubmit=e=>{
 };
 $('#refreshChart').onclick=()=>open(symbol,tf,true);
 setInterval(()=>{if(!panel.hidden&&direct&&!document.hidden&&end>=bars.length-1)open(symbol,tf,true)},60000);
-return {open:(sym,t)=>open(sym,t,false,false),independent:()=>open(localStorage.getItem('chartTicker')||'NIFTY','15m',false,true),refresh:()=>{if(direct)return;if(!panel.hidden&&version!==data.updated)open(symbol,tf,true);else if(!panel.hidden)render()}}
+return {open:(sym,t)=>open(sym,t,false,false),independentMorning:s=>open(s,'5m',false,true),independent:()=>open(localStorage.getItem('chartTicker')||'NIFTY','15m',false,true),refresh:()=>{if(direct)return;if(!panel.hidden&&version!==data.updated)open(symbol,tf,true);else if(!panel.hidden)render()}}
 })();
 
 $('#openChart').onclick=()=>selected?charts.open(selected,mode||view==='watch'||$('#period').value?'15m':'1d'):charts.independent();

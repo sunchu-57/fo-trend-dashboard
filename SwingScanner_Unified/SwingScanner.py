@@ -309,6 +309,7 @@ class Handler(BaseHTTPRequestHandler):
                     snapshot['status']='Awaiting next completed scan • last readings only' if busy else 'Previous readings • review only'
             session_view.label(snapshot,clock())
             snapshot['vcp']=vcpdesk.view(snapshot,clock())
+            snapshot['morning']=speed.morning(snapshot['vcp'],clock())
             self.reply(json.dumps(snapshot,default=float).encode(),'application/json')
         else:
             self.send_error(404)

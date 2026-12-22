@@ -7,6 +7,45 @@ from quality import ZONE
 import calls,paper
 
 prices={}
+morning_prices={}
+def opening_low(a,end):
+    # Only contiguous, completed 1m bars starting at 09:15 IST.
+    start=end.normalize()+pd.Timedelta(hours=9,minutes=15)
+    count=int((end-start).total_seconds()/60)
+    if not 1<=count<=75:return
+    try:
+        stamps=a['timestamp']
+        q=a['indicators']['quote'][0]
+        i=stamps.index(int(start.timestamp()))
+        if stamps[i:i+count]!=list(range(int(start.timestamp()),int(end.timestamp()),60)):return
+        lows=q['low'][i:i+count]
+        op=q['open'][i]
+        if len(lows)!=count or not all(math.isfinite(v) and v>0 for v in [op,*lows]):return
+        op=round(op,2)
+        return op if round(min(lows),2)==op else 0
+    except (ValueError,TypeError,IndexError,KeyError):return
+
+def morning(plan,now):
+    at=now.strftime('%H:%M')
+    if now.weekday()>4 or not '09:15'<=at<='10:30':return None
+    out=dict(at=at,rows=[],checked=0,total=0)
+    if plan.get('session')!=str(now.date()):return out
+    bases=plan.get('plan',[])
+    out['total']=len({r['symbol'] for r in bases})
+    checked=set()
+    with price_lock:
+        for r in bases:
+            sym=r['symbol']
+            if sym not in morning_prices:continue
+            stamp,op,last=morning_prices[sym]
+            if stamp.date()!=now.date() or not 0<=(now-stamp).total_seconds()<=110:continue
+            if op is None:continue
+            checked.add(sym)
+            if op>0 and last>=op:
+                out['rows'].append(dict(symbol=sym,window=r['window'],daily=r['daily'],pivot=r['pivot'],
+                    opening=op,last=last,at=stamp.strftime('%H:%M')))
+    out['checked']=len(checked)
+    return out
 price_lock=threading.Lock()
 def current():return pd.Timestamp.now(tz=ZONE)
 def eligible(n,minutes):
@@ -25,7 +64,11 @@ def monitor_quote(symbol,ticker,cutoff):
             end=pd.Timestamp(ts+60,unit='s',tz='UTC').tz_convert(ZONE)
             if end>cutoff:continue
             if end.date()!=cutoff.date() or not '09:15'<end.strftime('%H:%M')<='15:30':return
+            early=end.strftime('%H:%M')<='10:30'
+            op=opening_low(a,end) if early else None
             with price_lock:
+                if early and end>=morning_prices.get(symbol,(end,None,None))[0]:
+                    morning_prices[symbol]=(end,op,round(price,2))
                 if end>=prices.get(symbol,(end,None))[0]:prices[symbol]=(end,round(price,2))
             break
     except Exception:pass

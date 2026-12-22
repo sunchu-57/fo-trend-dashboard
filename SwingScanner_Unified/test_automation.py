@@ -460,3 +460,33 @@ class SwingBases(unittest.TestCase):
  def test_close_review(self):
   self.b=self.b.iloc[:2].copy();self.b.index=pd.date_range(self.d+pd.Timedelta('15h15min'),periods=2,freq='15min')
   self.assertEqual(self.result()[0],'review')
+
+class MorningSwing(unittest.TestCase):
+    def test_session_low(self):
+        import speed
+        start=pd.Timestamp('2026-12-22 09:15',tz='Asia/Kolkata')
+        t=int(start.timestamp())
+        q=dict(open=[100,101,102],low=[100,100.5,99])
+        data=dict(timestamp=[t,t+60,t+120],indicators=dict(quote=[q]))
+        at=lambda n:start+pd.Timedelta(minutes=n)
+        self.assertIsNone(speed.opening_low(data,at(0)))
+        self.assertEqual(speed.opening_low(data,at(1)),100)
+        self.assertEqual(speed.opening_low(data,at(2)),100)
+        self.assertEqual(speed.opening_low(data,at(3)),0)
+        q['low'][2]=None
+        self.assertIsNone(speed.opening_low(data,at(3)))
+        data['timestamp'].pop(1)
+        self.assertIsNone(speed.opening_low(data,at(2)))
+    def test_morning(self):
+        import speed
+        plan=dict(session='2026-12-22',plan=[dict(symbol='A',window=20,daily=90,pivot=110)])
+        t=pd.Timestamp('2026-12-22 10:30',tz='Asia/Kolkata')
+        with patch.object(speed,'morning_prices',{'A':(t,100,101),'B':(t,80,81)}):
+            self.assertEqual(len(speed.morning(plan,t)['rows']),1)
+            self.assertIsNone(speed.morning(plan,t+pd.Timedelta(minutes=1)))
+            self.assertIsNone(speed.morning(plan,t-pd.Timedelta(minutes=76)))
+            self.assertEqual(speed.morning(plan,t-pd.Timedelta(minutes=75))['rows'],[])
+            speed.morning_prices['A']=(t-pd.Timedelta(minutes=2),100,101)
+            self.assertFalse(speed.morning(plan,t)['rows'])
+            speed.morning_prices['A']=(t,0,101)
+            self.assertFalse(speed.morning(plan,t)['rows'])
