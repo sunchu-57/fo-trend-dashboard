@@ -490,3 +490,51 @@ class MorningSwing(unittest.TestCase):
             self.assertFalse(speed.morning(plan,t)['rows'])
             speed.morning_prices['A']=(t,0,101)
             self.assertFalse(speed.morning(plan,t)['rows'])
+
+class OpeningMomentum(unittest.TestCase):
+    def setUp(self):
+        import opening
+        self.o=opening
+        self.t=pd.Timestamp('2026-12-22 09:16',tz='Asia/Kolkata')
+        self.a=dict(meta=dict(symbol='M&M.NS'),timestamp=[int(self.t.timestamp())-60-86400*i for i in (6,5,1,0)],
+                    indicators=dict(quote=[dict(open=[100]*4,high=[102]*4,low=[100]*4,close=[101.8]*4,volume=[100,100,100,200])]))
+        self.q=self.a['indicators']['quote'][0]
+        for k,v in dict(history={},observed={},symbols={'M&M'}).items():
+            obj=patch.object(opening,k,v);obj.start();self.addCleanup(obj.stop)
+    def result(self):
+        return self.o.evaluate('M&M',self.a,self.t,self.o.baseline(self.a,self.t))
+    def test_one_minute_feed(self):
+        import speed
+        with patch('speed.requests.get') as get,patch.dict(speed.prices,{}),patch.dict(speed.morning_prices,{}):
+            get.return_value.json.return_value={'chart':{'result':[self.a]}}
+            speed.monitor_quote('M&M','M&M.NS',self.t)
+            self.assertIn('range=5d',get.call_args.args[0])
+            self.assertFalse(self.o.snapshot(self.t)['rows'])
+            r=self.o.snapshot(self.t+pd.Timedelta(seconds=15))['rows'][0]
+            self.assertEqual((r['side'],r['price'],r['volume']),('BUY',101.8,2))
+            self.assertFalse(self.o.snapshot(self.t+pd.Timedelta(seconds=75))['rows'])
+            self.assertFalse(self.o.snapshot(self.t+pd.Timedelta(minutes=75))['active'])
+    def test_sell(self):
+        self.q['open'][-1]=102;self.q['close'][-1]=100
+        self.assertEqual(self.result()['side'],'SELL')
+    def test_volume(self):
+        self.q['volume'][-1]=149
+        self.assertEqual(self.result(),{})
+        self.q['volume'][0]=None
+        self.assertIsNone(self.result())
+    def test_break_low_and_gap(self):
+        self.t+=pd.Timedelta(minutes=1)
+        self.assertIsNone(self.result())
+        self.a['timestamp'].append(int(self.t.timestamp())-60)
+        for k,x in dict(open=101,high=104,low=99,close=103,volume=300).items():self.q[k].append(x)
+        self.assertEqual(self.o.evaluate('M&M',self.a,self.t,[[100,200]]*3),{})
+        self.q['low'][-1]=100
+        self.assertEqual(self.o.evaluate('M&M',self.a,self.t,[[100,200]]*3)['side'],'BUY')
+    def test_alert_limits(self):
+        s=dict(at='09:16',total=10,checked=7,rows=[dict(symbol=i,volume=2) for i in range(5)])
+        sent=dict(minutes=[],symbols=[0])
+        self.assertFalse(self.o.picks(s,sent))
+        s['checked']=8
+        self.assertEqual([r['symbol'] for r in self.o.picks(s,sent)],[1,2])
+        sent['minutes'].append('09:16')
+        self.assertFalse(self.o.picks(s,sent))

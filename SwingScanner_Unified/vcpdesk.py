@@ -13,7 +13,7 @@ CURRENT={}
 ISSUES={}
 RETRY={}
 TARGET={}
-VERSION='bases-4.6'
+VERSION='bases-4.7'
 PROGRESS={}
 def file_for(ticker):
     return ROOT/(hashlib.sha256(ticker.encode()).hexdigest()+'.json')
@@ -161,6 +161,7 @@ def build(watch,hist,frames,n):
         out['pause']='Waiting for prior daily history · automatic retry';return out
     z=pd.DataFrame(metrics).T
     z['rs']=z.ret.rank(pct=True)*100
+    out['dailyRanks']={s:round(float(r),1) for s,r in z.rs.items() if np.isfinite(r)}
     expected=pd.date_range(day+pd.Timedelta('9h30min'),stamp,freq='15min')
     for s,r in z.iterrows():
         b=frames.get(s)

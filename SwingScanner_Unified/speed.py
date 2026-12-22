@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 import requests,pandas as pd
 from quality import ZONE
-import calls,paper
+import calls,paper,opening
 
 prices={}
 morning_prices={}
@@ -54,7 +54,8 @@ def eligible(n,minutes):
 
 def monitor_quote(symbol,ticker,cutoff):
     try:
-        url='https://query1.finance.yahoo.com/v8/finance/chart/'+quote(ticker,safe='')+'?range=1d&interval=1m'
+        span='5d' if symbol!='NIFTY 50' and opening.need_history(symbol,cutoff) else '1d'
+        url='https://query1.finance.yahoo.com/v8/finance/chart/'+quote(ticker,safe='')+f'?range={span}&interval=1m'
         response=requests.get(url,headers={'User-Agent':'Mozilla/5.0'},timeout=6)
         response.raise_for_status()
         a=response.json()['chart']['result'][0]
@@ -65,6 +66,7 @@ def monitor_quote(symbol,ticker,cutoff):
             if end>cutoff:continue
             if end.date()!=cutoff.date() or not '09:15'<end.strftime('%H:%M')<='15:30':return
             early=end.strftime('%H:%M')<='10:30'
+            if early and end==cutoff:opening.observe(symbol,a,end)
             op=opening_low(a,end) if early else None
             with price_lock:
                 if early and end>=morning_prices.get(symbol,(end,None,None))[0]:

@@ -1,7 +1,7 @@
 import uds, ledger as strategy_ledger
 import market, sys, notify
 import intraday,dailytrend,stocklists
-import speed
+import speed,opening
 import single, standby, session_view
 link=standby.Link()
 import feed
@@ -202,6 +202,8 @@ def scan(watch,source):
 def worker():
     global status,busy,state,HOOK,delivery
     watch,source=build_nse_fno_watchlist()
+    with opening.lock:opening.symbols.update(watch)
+    threading.Thread(target=opening.alerts,args=(lambda:HOOK,DATA),daemon=True).start()
     threading.Thread(target=speed.monitor,args=(watch,lambda:state),daemon=True).start()
     last=''
     while True:
@@ -298,6 +300,13 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path in ('/PaperReport.html','/PaperTrades.csv'):
             file=paper.DIR/self.path[1:]
             self.reply(file.read_bytes() if file.exists() else b'<body style="color:white">Waiting for the first complete scan.</body>','text/html' if file.suffix=='.html' else 'text/csv')
+        elif self.path=='/opening':
+            now=clock()
+            op=opening.snapshot(now)
+            plan=vcpdesk.CURRENT
+            ranks=plan.get('dailyRanks',{}) if plan.get('session')==str(now.date()) else {}
+            op['rows']=[dict(x,rs=ranks.get(x['symbol'])) for x in op.get('rows',[])]
+            return self.reply(json.dumps(op,allow_nan=False).encode(),'application/json')
         elif self.path=='/api':
             local=display()
             view,role=link.select(local,clock())
