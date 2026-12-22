@@ -11,6 +11,8 @@ def clock(): return datetime.now(TZ)
 def reasons(r):
     h=r['history']
     fail=[]
+    if r.get('dGate')!='Long':fail.append('Daily: '+r.get('dWhy','unavailable'))
+    elif r['price']<=r['dEMA5']:fail.append('Below daily EMA5')
     if not r['check']:
         if r.get('start'):
             end=(datetime.strptime(r['start'],'%H:%M')+timedelta(hours=1)).strftime('%H:%M')

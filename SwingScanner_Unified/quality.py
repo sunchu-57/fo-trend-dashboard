@@ -33,6 +33,16 @@ def features(symbol,raw,now):
     b['ema23']=c.ewm(span=23,adjust=False).mean()
     b['rising']=b.ema23>b.ema23.shift(2)
     b['rv']=b.vol/b.vol.shift().rolling(20).mean().replace(0,np.nan)
+    # Compare like-for-like session volume. Exclude prior sessions with missing bars.
+    cum=b.vol.groupby(day).cumsum().where(b.valid)
+    typical=cum.groupby(b.index.strftime('%H:%M')).shift(1)
+    typical=typical.groupby(b.index.strftime('%H:%M')).rolling(4,min_periods=3).median().droplevel(0).reindex(b.index)
+    b['sessionRV']=cum/typical.replace(0,np.nan)
+    slots=b.index.strftime("%H:%M")
+    volumes=b.vol.where(b.valid & (b.vol>0))
+    hist=volumes.groupby(slots).shift(1)
+    b["slotBase"]=hist.groupby(slots).rolling(4,min_periods=3).median().droplevel(0).reindex(b.index)
+    b["slotRV"]=volumes/b.slotBase
     enrich(b,f)
     b['level']=b.h.shift().rolling(4).max()
     b['floor']=b.l.shift().rolling(4).min()
@@ -93,6 +103,45 @@ def blockers(x,base=None,passed=False,volume=True):
            (x.clv>=65,'Below upper 35%'),(x.distance<=1.5,'Extended above EMA9')]
     if volume:rules.append((x.rv>=1.5,'Volume below 1.5×'))
     return [reason for passed,reason in rules if not passed]
+
+def continuation(g,at):
+    # Observe leaders separately. Never change the strict signal or paper ledger.
+    stamp=min(at,at.replace(hour=15,minute=0,second=0,microsecond=0))
+    h=g.loc[:stamp].tail(5)
+    if len(h)!=5 or h.index[-1]!=stamp or stamp.strftime('%H:%M')<'11:15' or stamp.value-h.index[0].value!=3600_000_000_000:
+        return {}
+    x=h.iloc[-1]
+    if not (h.ready.all() and x.rs>=85 and x.gain>=1 and x.clv>=75 and
+            x.rising and x.price>x.ema9>x.ema23 and x.price>x.vwap and
+            x.hold>=83 and x.hour>0 and x.sessionRV>=1.2 and
+            (h.price.iloc[1:]>h.support.iloc[1:]).all()):
+        return {}
+    return dict(swingAt=stamp.strftime('%H:%M'),swingPrice=round(float(x.price),2),
+                swingRS=round(float(x.rs),2),sessionVolume=round(float(x.sessionRV),2),
+                swingHour=round(float(x.hour),2),swingOpen=x.openRule,
+                swingSupport=round(float(x.support),2),swingGain=round(float(x.gain),2),
+                swingNote='Extended' if x.distance>1.5 else 'Pullback' if x.price<h.price.iloc[-2] else 'Rising')
+
+def late_bar(g,at,minute,prefix):
+    stamp=at.replace(hour=15,minute=minute,second=0,microsecond=0)
+    prev=stamp-pd.Timedelta(minutes=15)
+    if at<stamp:return {}
+    if stamp not in g.index or prev not in g.index:
+        return {prefix+'Why':'Missing candles',prefix+'Pass':False}
+    x=g.loc[stamp]
+    high=g.loc[prev,'h']
+    rules=[(x.ready and g.loc[prev,'ready'],'Low coverage'),
+           (x.price>x.o,'Not green'),(x.price>high,'No breakout'),
+           (x.h>x.l and x.price-x.o>=(x.h-x.l)*.5,'Small body'),
+           (x['shape']>=2/3,'Weak finish'),(x.clv>=75,'Below top quarter'),
+           (x.price>x.vwap,'Below VWAP'),(x.price>x.ema23 and x.rising,'EMA23 weak'),
+           (x.slotRV>=1.5,'Low volume' if pd.notna(x.slotRV) else 'Insufficient history')]
+    failed=[msg for ok,msg in rules if not ok]
+    data=dict(Pass=not failed,Why=', '.join(failed) or 'Passed',Vol=x.slotRV,
+              Shares=x.vol,Base=x.slotBase,Price=x.price,Open=x.o,High=x.h,Low=x.l,
+              PrevHigh=high,RS=x.rs,VWAP=x.vwap,EMA23=x.ema23,Opening=x.openRule)
+    return {prefix+k:(v if isinstance(v,(str,bool)) else round(float(v),3) if pd.notna(v) else None)
+            for k,v in data.items()}
 
 def screen(frames,total):
     z=rank(frames,total)
@@ -158,6 +207,13 @@ def screen(frames,total):
                         break
                     if time.strftime('%H:%M')=='15:30':
                         row.update(status='Held close',reason='Above entry and support at close')
+        row.update(continuation(g,t))
+        row.update(late_bar(g,t,15,'late'))
+        row.update(late_bar(g,t,30,'final'))
         attach(row,g)
         rows.append(row)
+    leaders=sorted((r for r in rows if r.get('swingAt')),
+                   key=lambda r:(-r['swingRS'],-r['sessionVolume'],r['symbol']))
+    for i,r in enumerate(leaders[:5],1):
+        r['swingRank']=i
     return t,rows,events,live

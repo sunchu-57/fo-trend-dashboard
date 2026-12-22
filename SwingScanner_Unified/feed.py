@@ -4,9 +4,10 @@ from urllib.parse import quote
 import requests,pandas as pd
 from quality import features,ZONE
 
-def fetch(ticker):
-    url='https://query1.finance.yahoo.com/v8/finance/chart/'+quote(ticker,safe='')+'?range=5d&interval=5m'
-    res=requests.get(url,headers={'User-Agent':'Mozilla/5.0'},timeout=12)
+def fetch(ticker,alternate=False):
+    host='query2' if alternate else 'query1'
+    url=f'https://{host}.finance.yahoo.com/v8/finance/chart/'+quote(ticker,safe='')+'?range=5d&interval=5m'
+    res=requests.get(url,headers={'User-Agent':'Mozilla/5.0'},timeout=5 if alternate else 12)
     res.raise_for_status()
     a=res.json()['chart']['result'][0]
     if a['meta']['symbol']!=ticker:raise ValueError('Symbol mismatch')
@@ -48,3 +49,30 @@ def spot(t,history=None):
             return 'Bullish' if series.iloc[-1]>a>d.iloc[-1]>d.iloc[-2] else 'Bearish' if series.iloc[-1]<a<d.iloc[-1]<d.iloc[-2] else 'Mixed'
         return f'{c.iloc[-1]:,.2f}  •  5m {bias(f.Close)}  •  15m {bias(c)}'
     except Exception:return None
+
+_retry_order={}
+def recover(watch,results,errors,now):
+    # Retry one small batch at the same cutoff. Never synthesize missing bars.
+    start=now.normalize()+pd.Timedelta('9h30min')
+    end=min(now.floor('15min'),now.normalize()+pd.Timedelta('15h30min'))
+    if end<start:return
+    slots=pd.date_range(start,end,freq='15min')
+    def complete(b):
+        if b is None:return False
+        a=b.loc[start:end]
+        return a.index.equals(slots) and a.valid.all() and a.warm.all() and a.norm.notna().all()
+    pending=[s for s in watch if not complete(results.get(s))]
+    pending.sort(key=lambda s:_retry_order.get(s,0))
+    def retry(s):
+        try:
+            b=features(s,fetch(watch[s],alternate=True),now)
+            if complete(b) and pd.Timestamp((b.attrs.get('last5') or {}).get('stamp'))==min(now.floor('5min'),now.normalize()+pd.Timedelta('15h30min')):return s,b
+        except Exception:pass
+        return s,None
+    if not pending:return
+    with ThreadPoolExecutor(6) as pool:
+        for s,b in pool.map(retry,pending[:12]):
+            _retry_order[s]=now.value
+            if b is not None:
+                results[s]=b
+                errors.pop(s,None)

@@ -1,8 +1,9 @@
 import uds, ledger as strategy_ledger
 import market, sys, notify
-import intraday
+import intraday,dailytrend,stocklists
 import speed
-import single
+import single, standby, session_view
+link=standby.Link()
 import feed
 import calls
 import paper
@@ -34,14 +35,17 @@ def save(path,obj):
 def read(path,default):
     return json.loads(path.read_text(encoding='utf8')) if path.exists() else default
 
-HOOK=notify.hook()
+HOOK='' if (ROOT/'cloud-alerts.flag').exists() or (ROOT/'laptop.flag').exists() else notify.hook()
 ledger={}
 enabled=False
-state=read(DATA/'last.json',{'rows':[],'events':[]})
-if state.get('day')!=str(clock().date()):
-    state={'rows':[],'events':[]}
+saved=session_view.restore(DATA,clock())
+state=saved if saved.get('day')==str(clock().date()) else {'rows':[],'events':[]}
+
+def display():
+    return session_view.choose(state,saved,clock())
+
 status='Starting • saved results only'
-delivery='Ready' if HOOK else 'Off'
+delivery='Cloud selected' if (ROOT/'cloud-alerts.flag').exists() else ('Ready' if HOOK else 'Off')
 wake=threading.Event()
 busy=False
 
@@ -81,19 +85,36 @@ def download(watch,now):
         extra,failed=batch_download({s:watch[s] for s in errors},now)
         results.update(extra)
         errors={k:v for k,v in errors.items() if k not in extra}
+    feed.recover(watch,results,errors,now)
     return results,errors
 
+import vcpdesk
+
 def scan(watch,source):
-    global status,state
+    global status,state,saved
+    now=clock()-pd.Timedelta(seconds=10)
+    if now.weekday()>=5 and saved and now.date().isoformat()>saved.get('day',''):
+        status='Weekend • saved results only'
+        return
+    status='Daily swing • checking completed sessions'
+    daily_history=vcpdesk.load(watch,now)
+    if now.strftime('%H:%M')<'09:20':
+        vcpdesk.publish(watch,daily_history,{},now)
+        status='Daily plan prepared · awaiting 5m bars'
+        return
     now=clock()-pd.Timedelta(seconds=10)
     results,errors=download(watch,now)
+    base_plan=vcpdesk.publish(watch,daily_history,results,now)
     if not results:
         status='Yahoo unavailable or incomplete • saved results only • alerts suspended'
         return
     try:
         latest=max(f.index[-1] for f in results.values() if len(f)).normalize()
         if str(latest.date())!=str(now.date()):
-            status='Waiting for today’s completed NSE candles • previous session excluded'
+            if now.strftime('%H:%M')<'09:30' and latest<now.normalize() and (now.normalize()-latest).days<=5:
+                board=dailytrend.screen_daily(daily_history,latest,len(watch))
+                state=dict(day=str(now.date()),rows=[],events=[],dailyDate=str(latest.date()),dailyFor='Pre-open review',dailyTotal=len(watch),dailyCoverage=len(board),dailyRows=[dict(symbol=s,day=r['dDate'],**r) for s,r in board.items()])
+            status='Waiting for today’s completed NSE candles'
             return
         t,rows,events,live=screen([f.loc[f.index.normalize()==latest] for f in results.values()],len(watch))
     except ValueError as exc:
@@ -103,6 +124,16 @@ def scan(watch,source):
         errors[sym]='Missing, stale or incomplete bars'
     day,bar=str(t.date()),t.strftime('%H:%M')
     cutoff=min(now.floor('5min'),t.normalize()+pd.Timedelta('15h30min'))
+    prior,board=dailytrend.prepare(daily_history,results,t,len(watch),now.strftime('%H:%M')>='15:40')
+    dailytrend.attach(rows,prior)
+    try:
+        import vcp
+        board['vcp']=base_plan
+        json.dumps(board['vcp'],allow_nan=False,default=float)
+    except Exception as err:
+        board['vcp']={'pause':'Base scan unavailable - '+type(err).__name__}
+        print('Base scan failed',err,flush=True)
+    board['lists']=stocklists.scan(daily_history,results,prior,board,t,len(watch),review=True)
     short=speed.combine(rows,results,t,cutoff)
     ready=len(short)>=len(watch)*.8
     fast=dict(day=day,bar=cutoff.strftime('%H:%M'),rows=short)
@@ -115,7 +146,7 @@ def scan(watch,source):
     order=['BUY','Held close','SELL','Shortlist','Held','Watching','Weak','Filtered','Monitor']
     rows.sort(key=lambda r:(order.index(r['status']),not bool(r.get('check')),-r['rs']))
     charts={r['symbol']:pack(results[r['symbol']].loc[:t]) for r in rows}
-    snapshot=dict(nifty=nifty,charts=charts,breadth=round(float(live.breadth.iloc[0]),1),day=day,bar=bar,updated=end.strftime('%Y-%m-%d %H:%M:%S'),source=source,
+    snapshot=dict(**board,nifty=nifty,charts=charts,breadth=round(float(live.breadth.iloc[0]),1),day=day,bar=bar,updated=end.strftime('%Y-%m-%d %H:%M:%S'),source=source,
                   rows=rows,events=events,total=len(watch),coverage=coverage,errors=errors)
     path=DATA/(day+'-5m.json')
     fresh=ready and day==str(end.date()) and '09:30'<=end.strftime('%H:%M')<'15:30' and 0<=lag<300
@@ -145,6 +176,7 @@ def scan(watch,source):
     save(DATA/'last.json',snapshot)
     save(DATA/(day+'.json'),snapshot)
     state=snapshot
+    saved=snapshot
     try:
         paper.record(snapshot)
         paper.evidence(snapshot)
@@ -175,7 +207,7 @@ def worker():
             state={'rows':[],'events':[]}
             status='Waiting for today’s NSE session'
         slot=(n-pd.Timedelta(seconds=12)).floor('5min')
-        active=n.weekday()<5 and '09:20'<=slot.strftime('%H:%M')<='15:30'
+        active=n.weekday()<5 and ('08:45'<=slot.strftime('%H:%M')<='15:30' or slot.strftime('%H:%M')=='15:40')
         if not last or wake.is_set() or (active and last!=str(slot)):
             wake.clear()
             busy=True
@@ -198,6 +230,7 @@ start_lock=threading.Lock()
 def ensure_scan():
     with start_lock:
         if not started.is_set():
+            link.start(ROOT,display)
             started.set()
             threading.Thread(target=worker,daemon=True).start()
 
@@ -211,7 +244,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         if self.path=='/automation':
-            return self.reply(json.dumps(dict(version='scheduled-1',discord=bool(HOOK))).encode(),'application/json')
+            return self.reply(json.dumps(dict(version=single.VERSION,discord=bool(HOOK),started=started.is_set(),pid=os.getpid())).encode(),'application/json')
         if self.path=='/health':
             self.reply(b'SwingScanner-5017-Unified','text/plain')
         elif self.path=='/presence':
@@ -231,14 +264,21 @@ class Handler(BaseHTTPRequestHandler):
             self.reply((ROOT/'dashboard.html').read_bytes(),'text/html')
         elif self.path.startswith('/candles/'):
             from urllib.parse import unquote
-            view=state
+            local=display()
+            view,role=link.select(local,clock())
             parts=self.path.split('/')
             sym=unquote(parts[-1])
-            if len(parts)!=4 or sym not in view.get('charts',{}) or parts[2] not in ('5m','15m','1d'):
+            daily_row=next((r for r in view.get('dailyRows',[]) if r['symbol']==sym),None)
+            if len(parts)!=4 or (sym not in view.get('charts',{}) and not (parts[2]=='1d' and daily_row)) or parts[2] not in ('5m','15m','1d'):
                 return self.send_error(404)
             try:
-                series=view['dayCharts'][sym] if parts[2]=='5m' else view['charts'][sym] if parts[2]=='15m' else daily(sym,view['day'],view['bar'])
-                self.reply(json.dumps(dict(candles=series,updated=view['updated'])).encode(),'application/json')
+                if parts[2]=='1d' and daily_row and sym in dailytrend._cache.get('frames',{}):
+                    candles=dailytrend._cache['frames'][sym].loc[:daily_row['dDate']].copy()
+                    candles.index=candles.index+pd.Timedelta(hours=15,minutes=30)
+                    candles.columns=['o','h','l','price','vol']
+                    series=pack(candles)
+                else:series=view['dayCharts'][sym] if parts[2]=='5m' else view['charts'][sym] if parts[2]=='15m' else daily(sym,view['day'],view['bar'])
+                self.reply(json.dumps(dict(candles=series,updated=view.get('updated'))).encode(),'application/json')
             except Exception:
                 self.send_error(503)
         elif self.path=='/Calls.html':
@@ -253,13 +293,16 @@ class Handler(BaseHTTPRequestHandler):
             file=paper.DIR/self.path[1:]
             self.reply(file.read_bytes() if file.exists() else b'<body style="color:white">Waiting for the first complete scan.</body>','text/html' if file.suffix=='.html' else 'text/csv')
         elif self.path=='/api':
-            view=state
-            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},prices=speed.quotes(),status=status,busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=delivery)
+            local=display()
+            view,role=link.select(local,clock())
+            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is local else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=delivery)
             if snapshot.get('fastTime'):
                 age=(clock()-pd.Timestamp(snapshot['day']+' '+snapshot['fastTime'],tz=ZONE)).total_seconds()
                 if age>=300:
                     snapshot['dayEvents']=[dict(e,position='Review') if e.get('position')=='Tracking' else e for e in snapshot.get('dayEvents',[])]
                     snapshot['status']='Awaiting next completed scan • last readings only' if busy else 'Previous readings • review only'
+            session_view.label(snapshot,clock())
+            snapshot['vcp']=vcpdesk.view(snapshot,clock())
             self.reply(json.dumps(snapshot,default=float).encode(),'application/json')
         else:
             self.send_error(404)
@@ -295,11 +338,8 @@ class Handler(BaseHTTPRequestHandler):
 if __name__=='__main__':
     chart='--chart' in sys.argv
     if '--install' in sys.argv:single.upgrade()
-    try:
-        server=single.Server(('127.0.0.1',5017),Handler)
-    except OSError:
-        single.reuse(chart)
-    else:
+    server=single.bind_dashboard(Handler,chart,'--install' in sys.argv)
+    if server is not None:
         with server:
             print('SwingScanner ready',URL,flush=True)
             if not chart:

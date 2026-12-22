@@ -1,3 +1,10 @@
+Optional automatic updates for an existing installation. Extract outside the scanner folder and run EnableUpdates.cmd once. This installs the release, restarts the scanner and enables SwingScanner Updates 5017. Disable that task in Task Scheduler to opt out. Trusted source: sunchu-57/fo-trend-dashboard branch swingscanner-unified-automation, folder SwingScanner_Unified. Anyone with write access to that branch can deliver code running under your Windows account. Checksums detect damaged files, not a compromised repository. Checks run at 07:30 and 17:30 IST and login when signed in. Weekdays 08:00 to 16:59 are skipped. Updates require Internet and can reopen the browser. Check update.log for results. Backups are under backup-* in the installation directory.
+Unified 4.3. Existing installations: extract the whole ZIP into a separate folder and run Update.cmd once. The scanner restarts. Refresh older tabs with Ctrl+F5.
+The update backs up replaced program files. Local data, pairing flags, Discord settings and an existing scheduled task stay in place.
+A chart retries one changed snapshot, then uses independent prices without scanner marks if needed. Replay stays restricted to the selected time.
+Data gaps include both daily and intraday issues. Expand the count for symbol details. Retry coverage depends on Yahoo availability.
+Windows laptop: extract the ZIP and double-click InstallLaptop.cmd.
+Use the SwingScanner desktop shortcut to reopen. The dashboard updates every 60 seconds. Laptop mode disables Discord.
 SwingScanner | NSE | Local research only
 Windows with Python 3.11 to 3.13 and Internet. Keep the extracted files together.
 Start.vbs opens SwingScanner. Chart.cmd opens the chart directly.
@@ -8,45 +15,81 @@ An installer launch with Start.vbs install will request shutdown of a recognized
 older SwingScanner on that port after dependencies load. The old folders stay intact.
 If another application owns that port, the launcher reports a conflict.
 
-Scanner
-Click a stock in a results table to inspect scanner markers. Use the signal log
-and 5-minute intraday tabs for scanner events. Candle references are not fills.
-The 1-minute quotes are informational. Decisions use completed 5m and 15m bars.
-The scanner checks coverage at 80% and labels delayed readings. Check the date
-and candle time before interpreting results. Yahoo can delay or omit quotes.
-BTST uses the 15:00 screen. Paper reports are secondary. No brokerage or Discord.
-No settings, accounts, old scans or paper books are included.
+Scanner 3.10
+Desktop swing watch reproduces the top five continuation ranks at 15:00 and
+shows additional desktop shortlist or BTST rows separately. Watch ranks are
+independent of the strict opening and breakout rules. No paper board.
+Strict scanner has Swing / BTST, Intraday BUY and Intraday SELL. Select
+a completed 15m time for a reconstruction with the prior daily basis.
+Intraday history shows local events. Devices do not share recorded events.
+Refresh every 60 seconds reads the local scan. It does not rescan prices.
+Click a swing symbol for the daily chart or intraday symbol for the 15m chart.
+The previous trading session provides daily direction for intraday screening.
+After 15:40 IST the closing swing list uses the latest completed daily history.
+The first year of prices may be incomplete for recent listings. Require at
+least 220 bars over 350 days and 80% coverage. Strict lists require a price
+within 20% of the 52-week high and a held break of 20-session resistance
+or support. A breakout in the last five sessions can still qualify.
+Longs require exact Open=Low. Shorts require exact Open=High.
+Bearish swings are not long BTST signals. No broker orders.
+Volume is unusual activity only. The data does not identify institutions.
+Swing: directional 15m candle with a body >=50% and close in the outer third
+through the previous candle. Volume >=1.5x the median of the same interval
+over 3-4 prior sessions. At 15:15 and later only closing windows count.
+Intraday: inside or narrowing candle separated from EMA5 followed by a
+directional close beyond the running day extreme. Both RS values >=80 or
+<=20. Volume >=1x then >=1.5x the prior 20 bars. A subsequent VWAP or key
+level failure removes the setup. The dashboard lists stocks, not fills.
+Independent charts remain available. Existing paper history is separate.
+DAILY TREND
+Daily selection precedes the intraday screen. Daily prices use one year of Yahoo data,
+minimum 60 valid sessions and a common 21-session return window. Daily RS is
+the percentile of 20-session returns among covered stocks. Longs need RS >=80,
+EMA5 > EMA9 > EMA23, rising EMA9 and EMA23 vs 3 sessions earlier, 4 of 5 closes
+above EMA9, current close at or above EMA9, at most 3% above EMA5. Shorts use
+the reverse and RS <=20. The 3% distance is an extension filter, not a target.
+One close beyond EMA9 suspends eligibility. Two such closes or a breach of
+EMA23 flag deterioration in an aligned trend. Mixed EMAs also block selection.
+At least 80% daily coverage is required. New intraday signals must match
+the prior completed daily direction and clear that daily EMA5. A 5m swing
+entry and strong 15m watch also require daily long eligibility above EMA5.
+Existing events and exits remain intact. The 15:00 BTST screen is independent.
+At 15:40 IST or later the daily board switches to next-session research
+when the closing intraday scan is available. The new board never changes
+earlier entry checks. Daily and intraday prices can differ.
 
-Any NSE chart
-Type an exact NSE ticker such as SUZLON, M&M, SBILIFE, or NIFTY and press Enter.
-Suggestions are a bundled list. Other Yahoo-supported NSE symbols can be typed.
-5m and 15m use five days of Yahoo 5-minute history, daily uses one year.
-Timestamps show IST candle end times. Incomplete 15m groups are skipped.
-VWAP resets each session using 5m typical price and volume. It may be unavailable
-for indices. Historical gaps can affect indicators. Hover, zoom or use the slider.
-Automatic refresh runs every minute while visible at the latest bar.
-Standalone charts do not calculate scanner signals or F&O ranks.
-Chart mode starts no scan when launched by itself. If the scanner already runs,
-it continues in the background. Start scanner returns to the dashboard.
-Closing a tab leaves the local service running. Use Stop on the dashboard to exit.
+3.11 | Optional private network pairing
+Use Pair.cmd from a freshly extracted ZIP on both PCs. Start with D on the
+desktop. Approve the private local subnet firewall rule for TCP 15017.
+Transfer the pairing code privately, then choose L on the laptop. The code
+grants read access to results. Do not upload it or share screenshots of it.
+To change the code, remove pair.dpapi in %LOCALAPPDATA%\SwingScanner on
+the desktop and pair again on both computers. Keep both clocks accurate.
+Use the same signed-in Windows account on each PC as its previous setup.
+Local dashboard and controls remain on 127.0.0.1 port 5017.
+The desktop installation uses the existing DELL MorningTrade Unified folder
+when present, otherwise the current user's LocalAppData MorningTrade folder.
+The laptop installation uses LocalAppData. The installer backs up replaced
+program files. It does not copy reports, settings or Discord credentials.
+Both scanners run independently. On the same private network the laptop
+reads the desktop's completed stock lists, intraday events and 5m/15m charts
+every 15 seconds. Daily chart data and 1m quotes stay local. Paired results
+live in memory. Independent histories can differ and are never merged.
+The laptop switches locally after 40 seconds without contact or sooner if
+its scan advances. The dashboard displays the change on the next refresh.
+If neither is current, treat all results as review only. A completed 15:30
+close remains available for same-day review. A laptop-only outage of the
+desktop connection does not transfer Discord. Only desktop alerts continue
+when configured. There is no cloud relay or order placement.
+For testing leave the laptop awake and online, temporarily disconnect the
+desktop from the network, then restore it. Check the source above the table.
+To unpair, remove paired.flag in both installations and restart them. Remove
+the SwingScanner paired results rule from Windows Firewall on the desktop.
 
-WINDOWS AUTOMATION
-Run Setup.ps1 from the installed folder with its full path as the Root parameter.
-Windows India Standard Time, interactive signed-in account, weekdays 09:00-15:30.
-Wake timers depend on the Windows power plan. An offline or powered-down PC cannot
-scan. The logon trigger catches late starts. The five-minute task checks the local
-service, starts it if absent and requests dashboard display once each morning.
-It does not guarantee recovery of a frozen process or network outage.
-The scanner stays open after close. Disabling the task stops automated restarts.
-Disable in Task Scheduler under SwingScanner Unified 5017 before manually stopping.
-The scheduler checks weekdays, including exchange holidays. No fresh bars means
-no alerts. A daily online alert and current intraday, 5m swing and BTST events
-require both coverages >=80%, completed current bars and a configured webhook.
-Intraday SELL is a bearish entry. Swing and BTST SELL close long exposure.
-15:30 review is excluded. No paper fills or historical replays are sent.
-Delivery errors are shown in the header. Timeouts may leave delivery uncertain.
-The webhook is encrypted for the Windows user in %LOCALAPPDATA%\SwingScanner\hook.dpapi.
-To replace or remove it, delete that file and rerun Setup.ps1. Never commit it.
-The optional Publish.ps1 pushes only release files to a separate public branch
-of sunchu-57/fo-trend-dashboard. It requires Git for Windows and authorized sign-in.
-The branch is a code backup. It runs no trading jobs. Tests: python -m unittest test_automation
+3.12 | Saved session review
+Extract into a separate folder and double-click Update.cmd on each existing
+installation. It uses the scheduled task's folder and preserves data, reports,
+role flags and pairing. No need to run Pair.cmd again for an existing pair.
+The dashboard restores the newest valid local scan from data/last.json or a
+dated scan file. Saved sessions are dated, read-only and never trigger alerts.
+A fresh session replaces the review once completed data is available.

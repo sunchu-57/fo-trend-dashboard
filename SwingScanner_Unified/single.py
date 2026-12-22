@@ -89,3 +89,34 @@ def upgrade():
                 sock.settimeout(.3)
                 if sock.connect_ex(('127.0.0.1',5017))!=0:return
         raise RuntimeError('Previous scanner still running on 5017')
+
+def bind_dashboard(handler,chart,install=False):
+    """A closed listener can still be temporarily unavailable on Windows."""
+    deadline=time.monotonic()+135
+    attempts=0
+    while True:
+        try:
+            return Server(('127.0.0.1',5017),handler)
+        except OSError as exc:
+            import errno
+            if exc.errno not in (errno.EADDRINUSE,errno.EACCES,10013,10048):raise
+            with local() as s:
+                try:
+                    r=s.get(URL+'/health',timeout=2,allow_redirects=False)
+                except requests.RequestException:
+                    r=None
+                if r is not None:
+                    if r.text!='SwingScanner-5017-Unified':
+                        raise RuntimeError('Port 5017 is occupied by another service. Left it running.') from exc
+                    if install:
+                        info=s.get(URL+'/automation',timeout=3,allow_redirects=False)
+                        if not info.ok or info.json().get('version')!=VERSION:
+                            raise RuntimeError('Previous scanner is still listening on 5017.') from exc
+                    reuse(chart)
+                    return None
+            if time.monotonic()>=deadline:raise
+            if attempts%10==0:print('Waiting for port 5017:',exc,flush=True)
+            attempts+=1
+            time.sleep(1)
+
+VERSION='swing-4.3'

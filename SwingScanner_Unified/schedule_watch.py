@@ -5,7 +5,7 @@ import single
 ROOT=Path(__file__).resolve().parent
 
 def due(n):
-    return n.weekday()<5 and '09:00'<=n.strftime('%H:%M')<='15:30'
+    return n.weekday()<5 and '08:45'<=n.strftime('%H:%M')<='15:30'
 
 def tick():
     n=dt.datetime.now(dt.timezone(dt.timedelta(hours=5,minutes=30)))
