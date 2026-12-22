@@ -13,6 +13,7 @@ class Automation(unittest.TestCase):
         for t,ok in [('2026-12-17 08:44',False),('2026-12-17 08:45',True),('2026-12-17 08:59',True),('2026-12-17 09:00',True),('2026-12-17 15:30',True),('2026-12-19 10:00',False)]:
             self.assertEqual(schedule_watch.due(pd.Timestamp(t)),ok)
     def test_gates(self):
+        self.strict()
         for change in [dict(coverage=79),dict(fastCoverage=79),dict(day='2026-12-16'),dict(fastTime="11:10"),dict(bar='11:00')]:
             self.assertFalse(list(notify.messages({**self.s,**change},self.now)))
     def test_replay(self):
@@ -21,22 +22,53 @@ class Automation(unittest.TestCase):
     def candidates(self):
         self.s['rows']=[dict(day=self.s['day'],symbol=str(i),bar='11:15',strength='Strong',
             dGate='Long',dEMA5=1,confirmed=True,check='11:15',openRule='O=L',rs=95-i,rv=2,distance=1,price=2,base=1) for i in range(8)]
+    def strict(self):
+        self.s['lists']=dict(coverage=80,asof=self.s['day']+' 11:15',long=[
+            dict(symbol=str(i),direction='BUY',price=100,sl=99,day=self.s['day'],at='11:15',volume=2,rs=96-i) for i in range(6)])
     def test_limit(self):
         self.candidates()
-        self.assertEqual([k for k,m in notify.messages(self.s,self.now)],['Strong 15m watch/'+str(i) for i in range(3)])
-        for row in self.s['rows']:row['strength']='Pullback'
         self.assertFalse(list(notify.messages(self.s,self.now)))
+        self.strict()
+        self.assertEqual([k for k,m in notify.messages(self.s,self.now)],['INTRADAY BUY/'+str(i) for i in range(3)])
+        self.s['lists']['long']=[]
+        self.assertFalse(list(notify.messages(self.s,self.now)))
+    def test_sell(self):
+        self.strict()
+        l=self.s['lists']
+        l['short']=[dict(l.pop('long')[0],direction='SELL',rs=10,sl=102)]
+        self.assertEqual(list(notify.messages(self.s,self.now))[0][0],'INTRADAY SELL/0')
+        l['short'][0]['at']='11:00'
+        self.assertFalse(list(notify.messages(self.s,self.now)))
+    def test_nifty(self):
+        for bias in ['Bullish','Bearish']:
+            self.s['nifty']=f'25,123.00  •  5m {bias}  •  15m {bias}'
+            key='NIFTY/'+bias
+            self.assertEqual(list(notify.messages(self.s,self.now))[0][0],key)
+            self.assertFalse(list(notify.messages(self.s,self.now,[key])))
+        self.s['nifty']='25,123.00  •  5m Mixed  •  15m Bearish'
+        self.assertFalse(list(notify.messages(self.s,self.now)))
+    def test_hold_only(self):
+        row=dict(opening='O=L',symbol='A&B',last=101,at='11:00',ref=100.5,pivot=100,rv=2,rs=95,why='Held beyond first candle')
+        self.s['vcp']=dict(session=self.s['day'],ready=True,candle='11:15',covered=80,confirmed=[row,row])
+        result=list(notify.messages(self.s,self.now))
+        self.assertEqual(len(result),1)
+        self.assertIn('A%26B',result[0][1])
+        self.assertFalse(list(notify.messages(self.s,self.now,[result[0][0]])))
+        for change in [dict(opening='Neither'),dict(at='10:45'),dict(why='First break · awaiting hold')]:
+            self.s['vcp']['confirmed']=[dict(row,**change)]
+            self.assertFalse(list(notify.messages(self.s,self.now)))
     def test_btst(self):
         self.candidates()
-        for t,side in [('15:00','BUY'),('15:15','SELL')]:
-            now=pd.Timestamp(self.s['day']+' '+t,tz='Asia/Kolkata')
-            self.s.update(bar=t,fastTime=t,events=[dict(day=self.s['day'],symbol='1',changed=t,status=side,price=2)])
-            for row in self.s['rows']:row['bar']=t
-            self.assertEqual(len(list(notify.messages(self.s,now))),int(side=='BUY'))
-            if side=='SELL':self.assertEqual(len(list(notify.messages(self.s,now,['BTST BUY/1']))),1)
+        t='15:00'
+        now=pd.Timestamp(self.s['day']+' '+t,tz='Asia/Kolkata')
+        self.s.update(bar=t,fastTime=t,events=[dict(day=self.s['day'],symbol='1',changed=t,status='BUY',price=2,sl=1)])
+        for row in self.s['rows']:row['bar']=t
+        self.assertFalse(list(notify.messages(self.s,now)))
+        self.s['lists']=dict(coverage=80,asof=self.s['day']+' '+t,swing=[dict(symbol='1',opening='O=L',direction='Swing / BTST')])
+        self.assertEqual(list(notify.messages(self.s,now))[0][0],'BTST BUY/1')
     @patch('notify.requests.post')
     def test_dedupe(self,post):
-        self.candidates()
+        self.strict()
         with tempfile.TemporaryDirectory() as d:
             post.return_value.status_code=429
             for code in (429,200,200):
@@ -360,3 +392,14 @@ class RetryCoverage(unittest.TestCase):
             self.assertIs(results['A'],b)
             self.assertNotIn('C',results)
             self.assertIn('C',errors)
+
+class TrendDelivery(unittest.TestCase):
+    @patch('notify.requests.post')
+    def test_restart_and_reversal(self,post):
+        post.return_value.status_code=200
+        with tempfile.TemporaryDirectory() as d:
+            for t,bias in [('10:00','Bullish'),('10:15','Bullish'),('10:30','Mixed'),('10:45','Bearish'),('11:00','Bullish')]:
+                now=pd.Timestamp('2026-12-22 '+t,tz='Asia/Kolkata')
+                s=dict(day='2026-12-22',total=100,coverage=100,fastCoverage=100,bar=t,fastTime=t,nifty=f'25,000  •  5m {bias}  •  15m {bias}')
+                notify.send('mock',s,lambda:now,Path(d))
+            self.assertEqual(post.call_count,3)

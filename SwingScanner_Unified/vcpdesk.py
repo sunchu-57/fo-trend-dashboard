@@ -13,7 +13,7 @@ CURRENT={}
 ISSUES={}
 RETRY={}
 TARGET={}
-VERSION='bases-4.3'
+VERSION='bases-4.4'
 PROGRESS={}
 def file_for(ticker):
     return ROOT/(hashlib.sha256(ticker.encode()).hexdigest()+'.json')

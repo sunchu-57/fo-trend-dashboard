@@ -96,7 +96,7 @@ def scan(history,frames,prior,board,t,total,review=False):
             d=1 if side=='Long' else -1
             if d*(x.price-r['dEMA5'])<=0 or d*(x.price-x.vwap)<=0:continue
             if not all(d*(a.price-lv[side])>0 and d*(a.price-a.vwap)>0 for a in bars[i:]):continue
-            output['long' if d==1 else 'short'].append(dict(item(r,x),direction=hit['status'],setup=hit['reason']))
+            output['long' if d==1 else 'short'].append(dict(item(r,x),direction=hit['status'],sl=hit['sl'],setup=hit['reason']))
             break
 
     result=snapshot(t,{r['symbol']:r for r in board['dailyRows']})

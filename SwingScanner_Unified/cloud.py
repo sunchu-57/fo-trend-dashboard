@@ -42,7 +42,7 @@ def run():
         if n.normalize()!=day or n.weekday()>4 or n.strftime('%H:%M')>='15:20':break
         cutoff=n.floor('15min')
         age=(n-cutoff).total_seconds()
-        if cutoff.hour*60+cutoff.minute<675 or cutoff in done or not 18<=age<260:
+        if cutoff.hour*60+cutoff.minute<570 or cutoff in done or not 18<=age<260:
             time.sleep(10)
             continue
         try:
@@ -51,6 +51,9 @@ def run():
             prior,board=dailytrend.prepare(history,frames,cutoff,len(watch))
             dailytrend.attach(s['rows'],prior)
             s.update(board)
+            import vcpdesk
+            s['nifty']=feed.spot(cutoff)
+            s['vcp']=vcpdesk.build(watch,history,frames,cutoff)
             s['lists']=stocklists.scan(history,frames,prior,board,cutoff,len(watch))
             if (clock()-cutoff).total_seconds()>=300:continue
             if hook:print(notify.send(hook,s,clock,folder),flush=True)

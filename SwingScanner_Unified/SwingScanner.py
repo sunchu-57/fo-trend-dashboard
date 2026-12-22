@@ -35,7 +35,10 @@ def save(path,obj):
 def read(path,default):
     return json.loads(path.read_text(encoding='utf8')) if path.exists() else default
 
-HOOK='' if (ROOT/'cloud-alerts.flag').exists() or (ROOT/'laptop.flag').exists() else notify.hook()
+def desktop_hook():
+    if (ROOT/'cloud-alerts.flag').exists() or (ROOT/'laptop.flag').exists():return ''
+    return notify.hook()
+HOOK=desktop_hook()
 ledger={}
 enabled=False
 saved=session_view.restore(DATA,clock())
@@ -197,7 +200,7 @@ def scan(watch,source):
 
 
 def worker():
-    global status,busy,state
+    global status,busy,state,HOOK,delivery
     watch,source=build_nse_fno_watchlist()
     threading.Thread(target=speed.monitor,args=(watch,lambda:state),daemon=True).start()
     last=''
@@ -213,9 +216,12 @@ def worker():
             busy=True
             last=str(slot)
             try:
+                key=desktop_hook()
+                if key!=HOOK:
+                    HOOK=key
+                    delivery='Ready' if HOOK else 'Off'
                 scan(watch,source)
                 if HOOK and status.startswith('Completed candles'):
-                    global delivery
                     try:delivery=notify.send(HOOK,state,clock,DATA)
                     except Exception:delivery='Delivery error'
             except Exception as err:
