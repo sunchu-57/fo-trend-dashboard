@@ -206,7 +206,7 @@ def worker():
     if openfeed.TOKEN:
         opening.source='Upstox'
         threading.Thread(target=openfeed.monitor,args=(watch,),daemon=True).start()
-    threading.Thread(target=opening.alerts,args=(lambda:HOOK,DATA),daemon=True).start()
+    opening.delivery='Opening alerts disabled'
     threading.Thread(target=speed.monitor,args=(watch,lambda:state),daemon=True).start()
     last=''
     while True:
@@ -227,7 +227,7 @@ def worker():
                     delivery='Ready' if HOOK else 'Off'
                 scan(watch,source)
                 if HOOK and status.startswith('Completed candles'):
-                    try:delivery=notify.send(HOOK,state,clock,DATA)
+                    try:delivery=notify.send(HOOK,state,clock,DATA,focused=True)
                     except Exception:delivery='Delivery error'
             except Exception as err:
                 status='Scan failed • saved results only • '+type(err).__name__
@@ -313,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path=='/api':
             local=display()
             view,role=link.select(local,clock())
-            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is local else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=delivery)
+            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is local else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=("NIFTY + Swing · "+delivery if HOOK else delivery))
             if snapshot.get('fastTime'):
                 age=(clock()-pd.Timestamp(snapshot['day']+' '+snapshot['fastTime'],tz=ZONE)).total_seconds()
                 if age>=300:

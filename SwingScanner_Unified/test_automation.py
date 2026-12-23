@@ -566,3 +566,36 @@ class OpeningMomentum(unittest.TestCase):
         lim=Limit()
         self.assertEqual(sum(lim.allow(0) for _ in range(100)),25)
         self.assertTrue(lim.allow(2))
+
+class DesktopDiscord(unittest.TestCase):
+    @patch('notify.requests.post')
+    def test_only_nifty_and_held_swings(self,post):
+        case=Automation()
+        case.setUp()
+        case.strict()
+        s=case.s
+        post.return_value.status_code=200
+        with tempfile.TemporaryDirectory() as d:
+            def send():return notify.send('mock',s,lambda:case.now,Path(d),focused=True)
+            self.assertTrue(list(notify.messages(s,case.now)))
+            send()
+            post.assert_not_called()
+            s['nifty']='25,000  •  5m Bullish  •  15m Bullish'
+            s['vcp']=dict(session=s['day'],ready=True,candle='11:15',covered=80,
+                confirmed=[dict(symbol='ABC',last=101,at='11:00',ref=100.5,pivot=100,rv=2,rs=95,why='Held beyond first candle')])
+            send();send()
+            self.assertEqual(post.call_count,1)
+            msg=post.call_args.kwargs['json']['content']
+            self.assertIn('SWING BUY · ABC',msg)
+            self.assertIn('NIFTY BULLISH',msg)
+            self.assertNotIn('INTRADAY',msg)
+    @patch('notify.requests.post')
+    def test_separate_btst_silent(self,post):
+        now=pd.Timestamp('2026-12-22 15:01',tz='Asia/Kolkata')
+        row=dict(symbol='ABC',day='2026-12-22',bar='15:00',rs=80,rv=2)
+        s=dict(day=row['day'],total=100,coverage=100,fastCoverage=100,bar='15:00',fastTime='15:00',
+            rows=[row],events=[dict(row,changed='15:00',status='BUY',price=101,sl=99)],
+            lists=dict(asof='2026-12-22 15:00',coverage=100,swing=[dict(row,direction='Swing / BTST')]))
+        self.assertTrue(list(notify.messages(s,now)))
+        with tempfile.TemporaryDirectory() as d:notify.send('mock',s,lambda:now,Path(d),focused=True)
+        post.assert_not_called()

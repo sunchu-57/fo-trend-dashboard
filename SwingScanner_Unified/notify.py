@@ -73,10 +73,12 @@ def messages(s,now,sent=()):
         yield key,msg
         if len(seen)==3:break
 
-def send(url,s,clock,folder):
+def send(url,s,clock,folder,focused=False):
     file=folder/(s['day']+'-alerts.json')
     sent=set(json.loads(file.read_text())) if file.exists() else set()
     todo=list(messages(s,clock(),sent))
+    if focused:
+        todo=[(k,m) for k,m in todo if k.startswith(('NIFTY/','SWING BUY/'))]
     if not todo:return 'Ready'
     header=f"SwingScanner | {s['day']} {s['bar']} IST | Reference prices"
     try:

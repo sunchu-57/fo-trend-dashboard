@@ -24,7 +24,7 @@
 #basepanel a{color:#72ebd2;cursor:pointer}
 #basepanel #basewhy{color:#ffcf8b;padding:8px 0}
 </style>
-<div class="strip"><h2>Swing bases &amp; breakouts · 4.8</h2><select id="basewindow" aria-label="Base duration"><option value="">All durations</option><option value="5">1 week · 5 sessions</option><option value="20">1 month · 20</option><option value="63">Quarter · 63</option><option value="125">Half year · 125</option><option value="240">Year · 240</option></select><input id="basequery" placeholder="Find NSE stock" size="16" aria-label="Find NSE stock"><button id="basecsv">CSV</button></div>
+<div class="strip"><h2>Swing bases &amp; breakouts · 4.8.1</h2><select id="basewindow" aria-label="Base duration"><option value="">All durations</option><option value="5">1 week · 5 sessions</option><option value="20">1 month · 20</option><option value="63">Quarter · 63</option><option value="125">Half year · 125</option><option value="240">Year · 240</option></select><input id="basequery" placeholder="Find NSE stock" size="16" aria-label="Find NSE stock"><button id="basecsv">CSV</button></div>
 <div id="basetime" class="small"></div><div id="basegroups" class="strip"></div>
 <div id="basewhy"></div><div style="overflow:auto;max-height:410px"><table><thead id="basehead"></thead><tbody id="basebody"></tbody></table></div>
 <section id="basemorning" hidden style="margin-top:16px"><strong>Morning O=L · 09:15–10:30 IST · Observation only</strong>
@@ -555,7 +555,7 @@ if(location.pathname==='/chart')charts.independent();else update();
    const watch=latest.rows.length;
    side.options[3].textContent='O=L / O=H watch ('+watch+')';
    const rows=side.value==='Watch'?latest.rows.map(x=>({...x,side:'Watch'})):latest.rows.filter(x=>side.value?x.side===side.value:x.side!=='Watch');
-   status.textContent=latest.error?'Feed unavailable · signals cleared':!latest.at?'Waiting for the first completed minute':(latest.source||'')+' '+latest.at+' IST · '+(latest.received??latest.checked)+'/'+latest.total+' assessed · '+rows.length+' shown'+(latest.missing?' · '+latest.missing+' missing volume data → see watch':'')+(latest.checked<latest.total*.8?' · Partial coverage':'')+(latest.note?' · '+latest.note:'')+(latest.delivery?' · Discord '+latest.delivery:'');
+   status.textContent=latest.error?'Feed unavailable · signals cleared':!latest.at?'Waiting for the first completed minute':(latest.source||'')+' '+latest.at+' IST · '+(latest.received??latest.checked)+'/'+latest.total+' assessed · '+rows.length+' shown'+(latest.missing?' · '+latest.missing+' missing volume data → see watch':'')+(latest.checked<latest.total*.8?' · Partial coverage':'')+(latest.note?' · '+latest.note:'')+' · Opening alerts disabled';
    for(const x of rows){
      const tr=body.insertRow(),a=document.createElement('a');
      a.href='https://www.tradingview.com/chart/?symbol=NSE%3A'+encodeURIComponent(x.symbol)+'&interval=1';a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.symbol;tr.insertCell().append(a);
