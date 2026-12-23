@@ -599,3 +599,17 @@ class DesktopDiscord(unittest.TestCase):
         self.assertTrue(list(notify.messages(s,now)))
         with tempfile.TemporaryDirectory() as d:notify.send('mock',s,lambda:now,Path(d),focused=True)
         post.assert_not_called()
+
+class SenderSelection(unittest.TestCase):
+    def test_local_selection_and_cloud_precedence(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            self.assertTrue(notify.local_sender(root))
+            (root/'paired.flag').touch()
+            (root/'laptop.flag').touch()
+            self.assertFalse(notify.local_sender(root))
+            (root/'local-discord.flag').touch()
+            self.assertTrue(notify.local_sender(root))
+            self.assertTrue((root/'laptop.flag').exists() and (root/'paired.flag').exists())
+            (root/'cloud-alerts.flag').touch()
+            self.assertFalse(notify.local_sender(root))

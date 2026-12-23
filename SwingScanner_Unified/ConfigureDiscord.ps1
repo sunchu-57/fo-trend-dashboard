@@ -4,15 +4,20 @@ $root=Join-Path $env:LOCALAPPDATA 'MorningTrade\SwingScanner_Unified'
 $task=Get-ScheduledTask -TaskName 'SwingScanner Unified 5017' -ErrorAction SilentlyContinue
 if($task -and $task.Actions[0].WorkingDirectory){$root=$task.Actions[0].WorkingDirectory}
 if(!(Test-Path -LiteralPath "$root\SwingScanner.py")){throw 'Existing scanner folder missing'}
-if((Test-Path "$root\laptop.flag") -or (Test-Path "$root\cloud-alerts.flag")){throw 'Desktop alerts disabled on this installation. Check laptop or cloud sender settings.'}
+$cloud=Test-Path -LiteralPath "$root\cloud-alerts.flag"
+$laptop=Test-Path -LiteralPath "$root\laptop.flag"
+if($cloud -or ($laptop -and (Test-Path -LiteralPath "$root\paired.flag"))){
+    Write-Host "Laptop flag = $laptop. Cloud sender selected = $cloud. Pairing settings will stay unchanged."
+    if((Read-Host 'Only if no other computer or cloud service sends these alerts, type YES to use this PC') -ne 'YES'){throw 'Sender settings unchanged.'}
+}
 $endpoint='http://127.0.0.1:5017/automation'
 $info=Invoke-RestMethod $endpoint -TimeoutSec 5
-if($info.version -eq 'swing-4.8'){
-    if($Revision -notmatch '^[a-f0-9]{40}$' -or $Manifest -notmatch '^[a-f0-9]{64}$'){throw 'Install 4.8.1 first'}
+if($info.version -in @('swing-4.8','swing-4.8.1')){
+    if($Revision -notmatch '^[a-f0-9]{40}$' -or $Manifest -notmatch '^[a-f0-9]{64}$'){throw 'Install 4.8.2 first'}
     $dir=Join-Path $env:TEMP ('Swing-'+[guid]::NewGuid())
     New-Item -ItemType Directory -Path $dir | Out-Null
     try {
-        Write-Host 'Installing 4.8.1 in the existing scanner folder. Port 5017 will restart.'
+        Write-Host 'Installing 4.8.2 in the existing scanner folder. Port 5017 will restart.'
         Invoke-WebRequest -UseBasicParsing "https://codeload.github.com/sunchu-57/fo-trend-dashboard/zip/$Revision" -OutFile "$dir\release.zip"
         $part="fo-trend-dashboard-$Revision/SwingScanner_Unified"
         tar.exe -xf "$dir\release.zip" -C $dir $part
@@ -28,7 +33,7 @@ if($info.version -eq 'swing-4.8'){
         $info=Invoke-RestMethod $endpoint -TimeoutSec 5
     } finally {Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue}
 }
-if($info.version -ne 'swing-4.8.1'){throw 'Expected scanner 4.8.1. Webhook unchanged.'}
+if($info.version -ne 'swing-4.8.2'){throw 'Expected scanner 4.8.2. Webhook unchanged.'}
 $private=Join-Path $env:LOCALAPPDATA 'SwingScanner'
 $file=Join-Path $private 'hook.dpapi'
 function Test-ScannerWebhook($secure){
@@ -51,13 +56,18 @@ if(!$secret -or !(Test-ScannerWebhook $secret)){
     ConvertFrom-SecureString $secret | Set-Content -LiteralPath $file -Encoding Ascii
 }
 $secret.Dispose()
+if($cloud){
+    $backup='cloud-alerts.disabled-'+[guid]::NewGuid()
+    Rename-Item -LiteralPath "$root\cloud-alerts.flag" -NewName $backup
+}
+if($laptop){New-Item -ItemType File -Path "$root\local-discord.flag" -Force | Out-Null}
 Write-Host 'Webhook validated. No test message sent.' -ForegroundColor Green
 if(!$info.discord){
     try {Invoke-RestMethod -Method Post -Headers @{'Origin'='http://127.0.0.1:5017';'X-Local'='1'} -Uri 'http://127.0.0.1:5017/scan' -TimeoutSec 4 | Out-Null}catch{}
 }
 for($i=0;$i -lt 12;$i++){
     $info=Invoke-RestMethod $endpoint -TimeoutSec 5
-    if($info.discord -and $info.version -eq 'swing-4.8.1'){Write-Host 'Discord enabled - NIFTY + Swing only' -ForegroundColor Green;return}
+    if($info.discord -and $info.version -eq 'swing-4.8.2'){Write-Host 'Discord enabled - NIFTY + Swing only' -ForegroundColor Green;return}
     Start-Sleep -Seconds 2
 }
 Write-Host 'Webhook saved. Check Discord status after the next scan.' -ForegroundColor Yellow

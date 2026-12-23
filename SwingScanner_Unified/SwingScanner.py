@@ -36,7 +36,7 @@ def read(path,default):
     return json.loads(path.read_text(encoding='utf8')) if path.exists() else default
 
 def desktop_hook():
-    if (ROOT/'cloud-alerts.flag').exists() or (ROOT/'laptop.flag').exists():return ''
+    if not notify.local_sender(ROOT):return ''
     return notify.hook()
 HOOK=desktop_hook()
 ledger={}

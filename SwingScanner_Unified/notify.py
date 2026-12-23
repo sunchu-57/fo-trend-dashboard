@@ -3,6 +3,10 @@ import json,os,re,subprocess
 from pathlib import Path
 import requests
 
+def local_sender(root):
+    if (root/'cloud-alerts.flag').exists():return False
+    return not (root/'laptop.flag').exists() or (root/'local-discord.flag').exists()
+
 def hook():
     if os.name!='nt':return ''
     command="""$ErrorActionPreference='Stop'
