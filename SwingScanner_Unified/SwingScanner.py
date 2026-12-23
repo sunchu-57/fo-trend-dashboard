@@ -313,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path=='/api':
             local=display()
             view,role=link.select(local,clock())
-            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is local else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=("NIFTY + Swing · "+delivery if HOOK else delivery))
+            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is local else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=("NIFTY + Swing + Intraday · "+delivery if HOOK else delivery))
             if snapshot.get('fastTime'):
                 age=(clock()-pd.Timestamp(snapshot['day']+' '+snapshot['fastTime'],tz=ZONE)).total_seconds()
                 if age>=300:

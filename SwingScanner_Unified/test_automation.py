@@ -569,7 +569,7 @@ class OpeningMomentum(unittest.TestCase):
 
 class DesktopDiscord(unittest.TestCase):
     @patch('notify.requests.post')
-    def test_only_nifty_and_held_swings(self,post):
+    def test_nifty_swings_and_intraday(self,post):
         case=Automation()
         case.setUp()
         case.strict()
@@ -578,8 +578,8 @@ class DesktopDiscord(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             def send():return notify.send('mock',s,lambda:case.now,Path(d),focused=True)
             self.assertTrue(list(notify.messages(s,case.now)))
-            send()
-            post.assert_not_called()
+            s['lists']['short']=[dict(s['lists']['long'][1],direction='SELL',rs=8,sl=102)]
+            s['lists']['long']=s['lists']['long'][:1]
             s['nifty']='25,000  •  5m Bullish  •  15m Bullish'
             s['vcp']=dict(session=s['day'],ready=True,candle='11:15',covered=80,
                 confirmed=[dict(symbol='ABC',last=101,at='11:00',ref=100.5,pivot=100,rv=2,rs=95,why='Held beyond first candle')])
@@ -588,7 +588,8 @@ class DesktopDiscord(unittest.TestCase):
             msg=post.call_args.kwargs['json']['content']
             self.assertIn('SWING BUY · ABC',msg)
             self.assertIn('NIFTY BULLISH',msg)
-            self.assertNotIn('INTRADAY',msg)
+            self.assertIn('INTRADAY BUY · 0',msg)
+            self.assertIn('INTRADAY SELL · 1',msg)
     @patch('notify.requests.post')
     def test_separate_btst_silent(self,post):
         now=pd.Timestamp('2026-12-22 15:01',tz='Asia/Kolkata')
@@ -613,3 +614,32 @@ class SenderSelection(unittest.TestCase):
             self.assertTrue((root/'laptop.flag').exists() and (root/'paired.flag').exists())
             (root/'cloud-alerts.flag').touch()
             self.assertFalse(notify.local_sender(root))
+
+class IntradayDiscord(unittest.TestCase):
+    @patch('notify.requests.post')
+    def test_fresh_only_and_repeat_suppression(self,post):
+        post.return_value.status_code=200
+        case=Automation()
+        case.setUp()
+        case.strict()
+        s=case.s
+        s['nifty']='25,000  •  5m Mixed  •  15m Mixed'
+        for side,t in [('BUY','10:00'),('SELL','14:45')]:
+            with self.subTest(side=side),tempfile.TemporaryDirectory() as d:
+                post.reset_mock()
+                row=dict(symbol='XYZ',direction=side,day=s['day'],price=100,rs=93 if side=='BUY' else 7,
+                         volume=2,sl=99 if side=='BUY' else 101,at='09:45')
+                s.update(bar=t,fastTime=t,lists={'coverage':80,'asof':s['day']+' '+t,
+                         'long' if side=='BUY' else 'short':[row]})
+                now=pd.Timestamp(s['day']+' '+t,tz='Asia/Kolkata')
+                def send():notify.send('mock',s,lambda:now,Path(d),focused=True)
+                send()
+                post.assert_not_called()
+                row['at']=t
+                send();send()
+                post.assert_called_once()
+                msg=post.call_args.kwargs['json']['content']
+                self.assertIn('INTRADAY '+side+' · XYZ ₹100.00',msg)
+                self.assertIn(t+' IST',msg)
+                self.assertIn('SL ₹',msg)
+                self.assertNotIn('NIFTY',msg)

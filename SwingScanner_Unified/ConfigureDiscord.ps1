@@ -12,12 +12,12 @@ if($cloud -or ($laptop -and (Test-Path -LiteralPath "$root\paired.flag"))){
 }
 $endpoint='http://127.0.0.1:5017/automation'
 $info=Invoke-RestMethod $endpoint -TimeoutSec 5
-if($info.version -in @('swing-4.8','swing-4.8.1')){
-    if($Revision -notmatch '^[a-f0-9]{40}$' -or $Manifest -notmatch '^[a-f0-9]{64}$'){throw 'Install 4.8.2 first'}
+if($info.version -in @('swing-4.8','swing-4.8.1','swing-4.8.2')){
+    if($Revision -notmatch '^[a-f0-9]{40}$' -or $Manifest -notmatch '^[a-f0-9]{64}$'){throw 'Install 4.8.3 first'}
     $dir=Join-Path $env:TEMP ('Swing-'+[guid]::NewGuid())
     New-Item -ItemType Directory -Path $dir | Out-Null
     try {
-        Write-Host 'Installing 4.8.2 in the existing scanner folder. Port 5017 will restart.'
+        Write-Host 'Installing 4.8.3 in the existing scanner folder. Port 5017 will restart.'
         Invoke-WebRequest -UseBasicParsing "https://codeload.github.com/sunchu-57/fo-trend-dashboard/zip/$Revision" -OutFile "$dir\release.zip"
         $part="fo-trend-dashboard-$Revision/SwingScanner_Unified"
         tar.exe -xf "$dir\release.zip" -C $dir $part
@@ -33,7 +33,7 @@ if($info.version -in @('swing-4.8','swing-4.8.1')){
         $info=Invoke-RestMethod $endpoint -TimeoutSec 5
     } finally {Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue}
 }
-if($info.version -ne 'swing-4.8.2'){throw 'Expected scanner 4.8.2. Webhook unchanged.'}
+if($info.version -ne 'swing-4.8.3'){throw 'Expected scanner 4.8.3. Webhook unchanged.'}
 $private=Join-Path $env:LOCALAPPDATA 'SwingScanner'
 $file=Join-Path $private 'hook.dpapi'
 function Test-ScannerWebhook($secure){
@@ -67,7 +67,7 @@ if(!$info.discord){
 }
 for($i=0;$i -lt 12;$i++){
     $info=Invoke-RestMethod $endpoint -TimeoutSec 5
-    if($info.discord -and $info.version -eq 'swing-4.8.2'){Write-Host 'Discord enabled - NIFTY + Swing only' -ForegroundColor Green;return}
+    if($info.discord -and $info.version -eq 'swing-4.8.3'){Write-Host 'Discord enabled - NIFTY + Swing + Intraday' -ForegroundColor Green;return}
     Start-Sleep -Seconds 2
 }
 Write-Host 'Webhook saved. Check Discord status after the next scan.' -ForegroundColor Yellow

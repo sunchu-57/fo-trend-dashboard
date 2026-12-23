@@ -82,7 +82,7 @@ def send(url,s,clock,folder,focused=False):
     sent=set(json.loads(file.read_text())) if file.exists() else set()
     todo=list(messages(s,clock(),sent))
     if focused:
-        todo=[(k,m) for k,m in todo if k.startswith(('NIFTY/','SWING BUY/'))]
+        todo=[(k,m) for k,m in todo if k.startswith(('NIFTY/','SWING BUY/','INTRADAY BUY/','INTRADAY SELL/'))]
     if not todo:return 'Ready'
     header=f"SwingScanner | {s['day']} {s['bar']} IST | Reference prices"
     try:
