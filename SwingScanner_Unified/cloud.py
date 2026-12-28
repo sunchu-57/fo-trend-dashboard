@@ -52,7 +52,8 @@ def run():
             dailytrend.attach(s['rows'],prior)
             s.update(board)
             import vcpdesk
-            s['nifty']=feed.spot(cutoff)
+            import nifty
+            s['nifty'],s['niftyCall']=nifty.read(feed.fetch,cutoff)
             s['vcp']=vcpdesk.build(watch,history,frames,cutoff)
             s['lists']=stocklists.scan(history,frames,prior,board,cutoff,len(watch))
             if (clock()-cutoff).total_seconds()>=300:continue

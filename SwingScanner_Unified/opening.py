@@ -114,6 +114,10 @@ def observe(sym,data,end):
     with lock:
         if sym not in observed or observed[sym][0]<=end:observed[sym]=(end,row)
 
+    if row and row.get('side') in ('BUY','SELL'):
+        import signal_log
+        signal_log.update(str(end.date()),[('Opening',row['at'],[row])])
+
 def snapshot(now):
     if not active(now):return {'active':False}
     end=(now-timedelta(seconds=10)).replace(second=0,microsecond=0)

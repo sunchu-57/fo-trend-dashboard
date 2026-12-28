@@ -1,7 +1,7 @@
 import uds, ledger as strategy_ledger
 import market, sys, notify
 import intraday,dailytrend,stocklists
-import speed,opening,openfeed
+import speed,opening,openfeed,nifty as index_signal
 import single, standby, session_view
 link=standby.Link()
 import feed
@@ -23,6 +23,8 @@ from universe import build_nse_fno_watchlist
 ROOT=Path(__file__).resolve().parent
 DATA=ROOT/'data'
 DATA.mkdir(exist_ok=True)
+import signal_log
+signal_log.folder=DATA
 URL='http://127.0.0.1:5017'
 def clock():
     return pd.Timestamp.now(tz=ZONE)
@@ -141,7 +143,7 @@ def scan(watch,source):
     ready=len(short)>=len(watch)*.8
     fast=dict(day=day,bar=cutoff.strftime('%H:%M'),rows=short)
     indexbars={}
-    nifty=feed.spot(t,indexbars)
+    nifty,call=index_signal.read(feed.fetch,cutoff,indexbars)
     end=clock()
     asof=pd.Timestamp(day+' '+bar,tz=ZONE)
     lag=(end-cutoff).total_seconds()
@@ -149,7 +151,7 @@ def scan(watch,source):
     order=['BUY','Held close','SELL','Shortlist','Held','Watching','Weak','Filtered','Monitor']
     rows.sort(key=lambda r:(order.index(r['status']),not bool(r.get('check')),-r['rs']))
     charts={r['symbol']:pack(results[r['symbol']].loc[:t]) for r in rows}
-    snapshot=dict(**board,nifty=nifty,charts=charts,breadth=round(float(live.breadth.iloc[0]),1),day=day,bar=bar,updated=end.strftime('%Y-%m-%d %H:%M:%S'),source=source,
+    snapshot=dict(**board,nifty=nifty,niftyCall=call,charts=charts,breadth=round(float(live.breadth.iloc[0]),1),day=day,bar=bar,updated=end.strftime('%Y-%m-%d %H:%M:%S'),source=source,
                   rows=rows,events=events,total=len(watch),coverage=coverage,errors=errors)
     path=DATA/(day+'-5m.json')
     fresh=ready and day==str(end.date()) and '09:30'<=end.strftime('%H:%M')<'15:30' and 0<=lag<300
@@ -165,6 +167,9 @@ def scan(watch,source):
         elif not fresh:row['blockers']='Paused • '+row['blockers']
     snapshot.update(fastRows=[{k:v for k,v in r.items() if k!='history'} for r in short],
                     fastTime=fast['bar'] if ready else None,fastCoverage=len(short),fastEvents=fastEvents)
+    if fresh:
+        try:signal_log.record(snapshot,end)
+        except Exception:signal_log.error='History update failed'
     simulated=[]
     try:
         simulated=strategy_ledger.record(snapshot)
@@ -320,6 +325,9 @@ class Handler(BaseHTTPRequestHandler):
                     snapshot['dayEvents']=[dict(e,position='Review') if e.get('position')=='Tracking' else e for e in snapshot.get('dayEvents',[])]
                     snapshot['status']='Awaiting next completed scan • last readings only' if busy else 'Previous readings • review only'
             session_view.label(snapshot,clock())
+            snapshot['callLive']=index_signal.current(snapshot,clock())
+            snapshot['signalLog']=signal_log.update(str(clock().date()))
+            snapshot['logError']=signal_log.error
             snapshot['vcp']=vcpdesk.view(snapshot,clock())
             snapshot['morning']=speed.morning(snapshot['vcp'],clock())
             self.reply(json.dumps(snapshot,default=float).encode(),'application/json')

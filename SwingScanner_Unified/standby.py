@@ -4,7 +4,7 @@ from cryptography.fernet import Fernet,InvalidToken
 
 PORT=15017
 LIMIT=48*1024*1024
-FIELDS='day bar updated source coverage total fastTime fastCoverage nifty rows lists dailyRows dailyDate dailyTotal dailyCoverage dailyFor charts dayCharts events breadth'.split()
+FIELDS='day bar updated source coverage total fastTime fastCoverage nifty niftyCall rows lists dailyRows dailyDate dailyTotal dailyCoverage dailyFor charts dayCharts events breadth'.split()
 def public(s):
     out={k:s[k] for k in FIELDS if k in s}
     out['dayEvents']=[{k:v for k,v in e.items() if k in

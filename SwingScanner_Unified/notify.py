@@ -32,13 +32,18 @@ def messages(s,now,sent=()):
     if now.weekday()>4 or s.get('day')!=day or s.get('reviewOnly'):return
     total=s.get('total',0)
     if not total or min(s.get('coverage',0),s.get('fastCoverage',0))<total*.8:return
+    import nifty as rule
+    call=s.get('niftyCall') or {}
+    side=call.get('side')
+    if side in ('BUY','SELL') and 'Batch/'+call['at'] not in sent and rule.current(s,now) and 'NIFTY/'+side not in sent:
+        yield 'NIFTY/'+side,f"NIFTY {side} · {call['at']} IST · spot {call['price']:,.2f} · EMA9 {call['ema']} · NIFTYBEES VWAP {call['vwap']} "+link('NIFTY')
     t=s.get('bar')
     if not t or not '09:30'<=t<'15:30' or t!=s.get('fastTime') or t!=now.floor('5min').strftime('%H:%M') or t!=now.floor('15min').strftime('%H:%M'):return
     if 'Batch/'+t in sent:return
     nifty=s.get('nifty') or ''
     for bias in ('Bullish','Bearish'):
-        if f'5m {bias}  •  15m {bias}' in nifty and 'NIFTY/'+bias not in sent:
-            yield 'NIFTY/'+bias,'NIFTY '+bias.upper()+' · '+nifty.split('  •')[0]+' · 5m + 15m '+link('NIFTY')
+        if not side and f'5m {bias}  •  15m {bias}' in nifty and 'NIFTY/'+bias not in sent:
+            yield 'NIFTY/'+bias,'NIFTY '+bias.upper()+' · '+nifty.split('  •')[0]+' · 5m + 15m · trend only '+link('NIFTY')
     lists=s.get('lists') or {}
     current=lists.get('asof')==day+' '+t and lists.get('coverage',0)>=total*.8
     candidates={}
@@ -84,15 +89,19 @@ def send(url,s,clock,folder,focused=False):
     if focused:
         todo=[(k,m) for k,m in todo if k.startswith(('NIFTY/','SWING BUY/','INTRADAY BUY/','INTRADAY SELL/'))]
     if not todo:return 'Ready'
-    header=f"SwingScanner | {s['day']} {s['bar']} IST | Reference prices"
+    header=f"SwingScanner | {s['day']} {s['fastTime']} IST | Reference prices"
     try:
         r=requests.post(url+'?wait=true',json={'content':'\n'.join([header]+[m for k,m in todo]),
                  'allowed_mentions':{'parse':[]}},timeout=7,allow_redirects=False)
         if r.status_code not in (200,204):return 'HTTP '+str(r.status_code)
     except requests.RequestException:return 'Network failure'
-    sent.add('Batch/'+s['bar'])
+    sent.add('Batch/'+s['fastTime'])
     for k,_ in todo:
-        if k.startswith('NIFTY/'):sent.difference_update({'NIFTY/Bullish','NIFTY/Bearish'})
+        if k in ('NIFTY/BUY','NIFTY/SELL'):
+            sent.difference_update({'NIFTY/BUY','NIFTY/SELL','NIFTY/Bullish','NIFTY/Bearish'})
+            sent.add('NIFTY/Bullish' if k.endswith('BUY') else 'NIFTY/Bearish')
+        elif k.startswith('NIFTY/'):
+            sent.difference_update({'NIFTY/Bullish','NIFTY/Bearish','NIFTY/SELL' if k.endswith('Bullish') else 'NIFTY/BUY'})
         sent.add(k)
     tmp=file.with_suffix('.tmp')
     tmp.write_text(json.dumps(sorted(sent)))
