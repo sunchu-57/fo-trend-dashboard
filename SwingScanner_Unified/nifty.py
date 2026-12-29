@@ -22,7 +22,7 @@ def trend(c):
     return ('Bullish' if c.iloc[-1]>a>b.iloc[-1]>b.iloc[-2] else
             'Bearish' if c.iloc[-1]<a<b.iloc[-1]<b.iloc[-2] else 'Mixed'),float(b.iloc[-1])
 
-def assess(spot,etf,end,history=None):
+def assess(spot,etf,end,history=None,*,research_anchor=False):
     at=end.strftime('%H:%M')
     out=dict(at=at,reason='Incomplete NIFTY candles')
     if not '09:30'<=at<='15:30' or end!=end.floor('5min'):return None,out
@@ -62,7 +62,10 @@ def assess(spot,etf,end,history=None):
             out['level']=round(float(price+d*gap),2)
             if gap<price*ROOM:failures.append('Nearby resistance' if up else 'Nearby support')
     try:
-        _,e=bars(etf,end,True)
+        if research_anchor:
+            _,e=anchored(etf,end)
+        else:
+            _,e=bars(etf,end,True)
         vwap=float((e[['High','Low','Close']].mean(axis=1)*e.Volume).sum()/e.Volume.sum())
         out.update(vwap=round(vwap,3),etf=round(float(e.Close.iloc[-1]),3))
         if d*(e.Close.iloc[-1]-vwap)<=0:failures.append('NIFTYBEES VWAP failed')
@@ -91,3 +94,13 @@ def current(s,now):
         and n.get('at')==s.get('fastTime')==now.floor('5min').strftime('%H:%M')
         and n.get('slow')==s.get('bar')==now.floor('15min').strftime('%H:%M')
         and min(s.get('coverage',0),s.get('fastCoverage',0))>=.8*total)
+
+
+def anchored(raw,end):
+    """Replay only. Exclude the first five minutes consistently on every day."""
+    full,today=bars(raw,end)
+    full=full.join(raw[['Volume']].shift(freq='5min'))
+    current=full.loc[today.index[1:]]
+    if len(current)<2 or not np.isfinite(current.Volume).all() or (current.Volume<=0).any():
+        raise ValueError('Missing research volume')
+    return full,current

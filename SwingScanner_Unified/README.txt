@@ -1,3 +1,54 @@
+Unified 4.9.1 | 29 December 2026
+
+The main board requires the current IST date, current completed 5m and 15m slots and at least 80% coverage in each. The first full scan begins just after 09:30 IST. A stale scan is retried after 60 seconds or at the next scheduled slot. The independent opening panel runs earlier. Use Last saved session for historical review. At 15:30 the main board switches to review only when the closing scan arrives. /automation reports local worker status and the last saved success. /api also identifies the selected source. Laptop pairing is optional and never transfers credentials.
+
+Opening Momentum links load the independent 1m chart. Click a row in the signal history or scalp replay for a timestamped chart. Charts require matching candles from Yahoo. The opening feed may differ from the chart provider.
+
+Scalp research sample | Yahoo Finance 5m candles, IST
+22 December warm-up. Evaluated 23, 24, 28 and 29 December 2026. The strict version had zero eligible setups because 09:15 volume was zero for all five stocks and NIFTYBEES in each session. Missing volume does not establish an absence of opportunities.
+
+The separate experiment below excludes the first five minutes from VWAP and the rolling volume baseline. NIFTY uses NIFTYBEES for both. Stocks use their own volume. This experiment never changes production alerts.
+The signal requires the existing NIFTY structure, trend and 0.10% clearance checks, a body of at least 60% of range, a leading wick of at most 20%, volume at least 1.5 times the prior 20 eligible bars, the prior close on the correct side of anchored VWAP, and a directional EMA9 beyond VWAP.
+The next bar opens at the signal time. Assume immediate entry at that open and exit at the signal extreme if touched, otherwise five minutes later. A gap through the stop skips entry. Only the exit bar end is known for stops. Each trigger is independent. Opposite entries require the full opposite rule. P/L is gross per share or index points. No costs, spread, latency, options pricing or slippage. A flat or negative result counts as false. These are in-sample observations. No probability forecast is implied.
+A pullback closed against the reference while holding the stop and avoiding an adverse candle body. Deterioration means both the reference and entry moved against the position at the next close. These describe that candle only.
+
+Instrument    Trades   False   Gross
+BHARTIARTL         2       0    2.20
+HDFCBANK           4       1    0.60
+INFY              11       7    0.70
+RELIANCE           3       1    0.30
+SBIN               5       4   -3.60
+NIFTY              1       0    9.15
+
+Date       IST   Instrument  Side       Ref     Entry      Stop   End      Exit     P/L  Outcome
+2026-12-23 10:15 INFY        SELL   1104.40   1104.60   1107.80 10:20   1106.20   -1.60  Trend deterioration
+2026-12-23 11:05 INFY        SELL   1101.40   1101.80   1104.60 11:10   1102.40   -0.60  Trend deterioration
+2026-12-23 14:20 HDFCBANK    BUY     865.10    865.10    861.55 14:25    864.50   -0.60  Trend deterioration
+2026-12-23 14:20 NIFTY       BUY   25494.90  25494.00  25456.75 14:25  25503.15    9.15  Five-minute close
+2026-12-23 14:20 RELIANCE    BUY    1230.70   1230.60   1229.40 14:25   1230.50   -0.10  Trend deterioration
+2026-12-23 14:30 SBIN        BUY    1091.00   1090.90   1088.40 14:35   1089.40   -1.50  Trend deterioration
+2026-12-24 11:30 INFY        SELL   1090.90   1090.90   1094.10 11:35   1086.70    4.20  Five-minute close
+2026-12-24 11:35 INFY        SELL   1086.70   1086.70   1091.20 11:40   1084.50    2.20  Five-minute close
+2026-12-24 11:40 INFY        SELL   1084.50   1084.50   1087.40 11:45   1085.00   -0.50  Trend deterioration
+2026-12-24 11:55 INFY        SELL   1080.50   1080.20   1085.90 12:00   1081.30   -1.10  Trend deterioration
+2026-12-24 12:45 HDFCBANK    BUY     861.15    861.10    860.00 12:50    861.25    0.15  Five-minute close
+2026-12-24 14:50 INFY        SELL   1082.50   1082.40   1084.40 14:55   1082.20    0.20  Five-minute close
+2026-12-28 12:15 INFY        SELL   1082.00   1082.20   1083.80 12:20   1083.40   -1.20  Trend deterioration
+2026-12-28 13:35 SBIN        BUY    1098.00   1098.00   1096.00 13:40   1096.90   -1.10  Trend deterioration
+2026-12-28 14:45 SBIN        BUY    1098.60   1098.60   1097.10 14:50   1097.60   -1.00  Trend deterioration
+2026-12-29 11:05 RELIANCE    SELL   1219.30   1219.60   1221.40 11:10   1219.30    0.30  Pullback inside range
+2026-12-29 11:10 SBIN        SELL   1087.50   1087.40   1089.00 11:15   1089.00   -1.60  Stop touched
+2026-12-29 11:20 SBIN        SELL   1087.00   1087.20   1088.70 11:25   1085.60    1.60  Five-minute close
+2026-12-29 11:30 BHARTIARTL  SELL   1942.00   1941.90   1945.30 11:35   1940.50    1.40  Five-minute close
+2026-12-29 12:10 HDFCBANK    SELL    848.80    848.85    851.00 12:15    848.25    0.60  Five-minute close
+2026-12-29 12:20 HDFCBANK    SELL    847.55    847.55    848.55 12:25    847.10    0.45  Five-minute close
+2026-12-29 12:25 BHARTIARTL  SELL   1930.50   1930.60   1933.40 12:30   1929.80    0.80  Five-minute close
+2026-12-29 12:25 RELIANCE    SELL   1215.00   1215.20   1216.00 12:30   1215.10    0.10  Pullback inside range
+2026-12-29 12:30 INFY        SELL   1080.10   1080.20   1082.00 12:35   1081.40   -1.20  Trend deterioration
+2026-12-29 12:55 INFY        SELL   1079.60   1080.00   1081.30 13:00   1080.00   -0.00  Pullback inside range
+2026-12-29 14:20 INFY        SELL   1077.80   1077.80   1080.70 14:25   1077.50    0.30  Five-minute close
+
+Earlier release notes
 Unified 4.9. NIFTY spot BUY / SELL uses the latest completed 5m and 15m trends, a directional 5m close beyond the previous range, EMA9, higher highs and lows (reverse for SELL), and NIFTYBEES versus its own session VWAP as a volume proxy. Avoid levels within 0.10% using today's confirmed local pivots, first bar and previous session high/low. Missing proxy data pauses calls. WAIT is no entry. Spot references only, no option strike or execution. Session history is local and never sends alerts.
  Opening momentum has a separate O=L / O=H watch selector for observations with valid opening prices, including those lacking volume. Opening momentum is display only. The two-minute hold and extension above 2% are descriptive. Yahoo is the default. If its first minute has zero volume, the stock remains observation-only. To use Upstox, set UPSTOX_ACCESS_TOKEN in the scanner process environment with your own valid Upstox token and restart before 09:00 IST. Keep credentials local. The panel displays the source. Do not share tokens. Upstox uses the bundled December 2026 equity IDs, prior history and completed intraday candles independently of Yahoo. Missing IDs, delayed candles or rate limits can reduce coverage. Run one Upstox instance per account. A token change needs a process restart. Upstox is only for the Opening momentum panel. Other panels retain their own feeds. Opening momentum is independent of the swing plan. All current F&O equity symbols are checked each minute. The dashboard polls /opening every 10 seconds. Opening low with a green first candle, a rising close above VWAP and cumulative volume at least 1.5x the median over the same opening minutes of 3–4 prior sessions qualifies for BUY. SELL is the reverse. No daily RS filter. The displayed time and price refer to the latest qualifying completed minute, not a fill. Missing history, incomplete candles and delayed quotes are excluded. Opening candidates never send Discord alerts. No automatic exits or option orders.
  Swing ready includes a separate morning O=L observation table from 09:15 through 10:30 IST. First possible reading 09:16. Only daily swing candidates with fresh, continuous one-minute data qualify. Swing and BTST allow any opening. Swing ready lists held VCP breakouts. First break is observation only. Intraday BUY requires open = low and SELL requires open = high through the 10:30 IST close. From the 10:45 close the opening is descriptive. Earlier failed entries are never promoted on the basis of a later scan. The desktop reads the current user's protected Discord webhook on each scan. Laptop and cloud-selected modes suppress local messages. Keep just one sender enabled.

@@ -15,9 +15,10 @@ def candles(result,tf,now):
     if tf=='1d':
         f.index=f.index.normalize()+pd.Timedelta('15h30min')
         return pack(f.loc[f.index<=now])
-    f=f.between_time('09:15','15:25')
-    f=f[(f.index.minute%5==0)&(f.index.second==0)]
-    f.index+=pd.Timedelta('5min')
+    step=1 if tf=='1m' else 5
+    f=f.between_time('09:15','15:29' if step==1 else '15:25')
+    f=f[(f.index.minute%step==0)&(f.index.second==0)]
+    f.index+=pd.Timedelta(minutes=step)
     f=f.loc[f.index<=now]
     day=f.index.date
     v=f.vol.fillna(0)
@@ -35,8 +36,8 @@ def fetch(symbol,tf):
     if name in ('NIFTY','NIFTY 50','NIFTY50','^NSEI'):ticker='^NSEI'
     elif re.fullmatch(r'[A-Z0-9][A-Z0-9&.-]{0,29}',name):ticker=name+'.NS'
     else:raise ValueError('Invalid symbol')
-    if tf not in ('5m','15m','1d'):raise ValueError('Invalid interval')
-    params='range=1y&interval=1d' if tf=='1d' else 'range=5d&interval=5m'
+    if tf not in ('1m','5m','15m','1d'):raise ValueError('Invalid interval')
+    params='range=1y&interval=1d' if tf=='1d' else 'range=5d&interval=1m' if tf=='1m' else 'range=5d&interval=5m'
     for host in ('query1','query2'):
         try:
             url=f'https://{host}.finance.yahoo.com/v8/finance/chart/{quote(ticker)}?{params}'

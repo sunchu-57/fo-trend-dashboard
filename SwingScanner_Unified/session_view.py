@@ -35,3 +35,17 @@ def label(snapshot,now):
     if snapshot['day']==str(now.date()):return
     snapshot.update(reviewOnly=True,prices={},status='Saved session • '+snapshot['day']+' '+snapshot['bar']+' IST • Review only')
     snapshot['dayEvents']=[dict(e,position='Review') if e.get('position')=='Tracking' else e for e in snapshot.get('dayEvents',[])]
+
+def expected(now,minutes):
+    t=min(now,now.replace(hour=15,minute=30,second=0,microsecond=0))
+    return t.replace(minute=t.minute//minutes*minutes).strftime('%H:%M')
+
+def eligible(s,now):
+    return (now.weekday()<5 and now.strftime('%H:%M')>='09:30'
+            and s.get('day')==str(now.date()) and valid(s,now)
+            and s.get('bar')==expected(now,15) and s.get('fastTime')==expected(now,5)
+            and s.get('fastCoverage',0)>=.8*s['total'])
+
+def visible(s,now):
+    if eligible(s,now):return s
+    return dict(day=str(now.date()),rows=[],events=[],total=s.get('total',0))

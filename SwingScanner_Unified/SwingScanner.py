@@ -47,9 +47,25 @@ saved=session_view.restore(DATA,clock())
 state=saved if saved.get('day')==str(clock().date()) else {'rows':[],'events':[]}
 
 def display():
-    return session_view.choose(state,saved,clock())
+    return session_view.visible(state,clock())
 
-status='Starting • saved results only'
+status='Starting • waiting for current data'
+attempt={}
+worker_thread=None
+
+def selected(now):
+    local=session_view.visible(state,now)
+    view,role=link.select(local,now)
+    if view is not local and ('Review only' in role or not session_view.eligible(view,now)):
+        return local,'Desktop unavailable or stale • local scan'
+    return view,role
+
+def diagnostics(now):
+    return dict(version=single.VERSION,serverIST=str(now)[:19],workerAlive=bool(worker_thread and worker_thread.is_alive()),
+                lastSuccessfulScan=saved.get('updated'),lastAttempt=attempt,
+                expected5=session_view.expected(now,5) if now.weekday()<5 and now.strftime('%H:%M')>='09:20' else None,
+                expected15=session_view.expected(now,15) if now.weekday()<5 and now.strftime('%H:%M')>='09:30' else None,
+                localStatus=status,role=link.role,peerVersion=(link.peer[0] or {}).get('scannerVersion') if link.role=='laptop' else None)
 delivery='Cloud selected' if (ROOT/'cloud-alerts.flag').exists() else ('Ready' if HOOK else 'Off')
 wake=threading.Event()
 busy=False
@@ -96,10 +112,11 @@ def download(watch,now):
 import vcpdesk
 
 def scan(watch,source):
-    global status,state,saved
+    global status,state,saved,attempt
     now=clock()-pd.Timedelta(seconds=10)
+    attempt=dict(started=str(clock())[:19],total=len(watch))
     if now.weekday()>=5 and saved and now.date().isoformat()>saved.get('day',''):
-        status='Weekend • saved results only'
+        status='Weekend • check saved review'
         return
     status='Daily swing • checking completed sessions'
     daily_history=vcpdesk.load(watch,now)
@@ -109,9 +126,15 @@ def scan(watch,source):
         return
     now=clock()-pd.Timedelta(seconds=10)
     results,errors=download(watch,now)
+    wanted=now.strftime('%Y-%m-%d ')+session_view.expected(now,5)
+    actual={s:pd.Timestamp(f.attrs['last5']['stamp']).strftime('%Y-%m-%d %H:%M')
+            for s,f in results.items() if f.attrs.get('last5')}
+    attempt=dict(attempt,received=len(results),latest5=max(actual.values(),default=None),
+                 latest15=max((str(f.index[-1])[:16] for f in results.values() if len(f)),default=None),
+                 current5=sum(v==wanted for v in actual.values()),errors=len(errors))
     base_plan=vcpdesk.publish(watch,daily_history,results,now)
     if not results:
-        status='Yahoo unavailable or incomplete • saved results only • alerts suspended'
+        status='Yahoo unavailable or incomplete • alerts suspended'
         return
     try:
         latest=max(f.index[-1] for f in results.values() if len(f)).normalize()
@@ -123,7 +146,10 @@ def scan(watch,source):
             return
         t,rows,events,live=screen([f.loc[f.index.normalize()==latest] for f in results.values()],len(watch))
     except ValueError as exc:
-        status=str(exc)+' • saved results only • no alerts'
+        status=str(exc)+' • check saved review • no alerts'
+        return
+    if t.strftime('%H:%M')!=session_view.expected(now,15):
+        status='Delayed 15m candles • retry pending'
         return
     for sym in set(results)-set(live.symbol):
         errors[sym]='Missing, stale or incomplete bars'
@@ -147,13 +173,18 @@ def scan(watch,source):
     end=clock()
     asof=pd.Timestamp(day+' '+bar,tz=ZONE)
     lag=(end-cutoff).total_seconds()
-    coverage=len(watch)-len(errors)
+    coverage=len(live)
     order=['BUY','Held close','SELL','Shortlist','Held','Watching','Weak','Filtered','Monitor']
     rows.sort(key=lambda r:(order.index(r['status']),not bool(r.get('check')),-r['rs']))
     charts={r['symbol']:pack(results[r['symbol']].loc[:t]) for r in rows}
     snapshot=dict(**board,nifty=nifty,niftyCall=call,charts=charts,breadth=round(float(live.breadth.iloc[0]),1),day=day,bar=bar,updated=end.strftime('%Y-%m-%d %H:%M:%S'),source=source,
                   rows=rows,events=events,total=len(watch),coverage=coverage,errors=errors)
     path=DATA/(day+'-5m.json')
+    attempt=dict(attempt,coverage=coverage,fastCoverage=len(short))
+    if not ready or coverage<.8*len(watch) or day!=str(end.date()) or cutoff.strftime('%H:%M')!=session_view.expected(end,5):
+        status='Insufficient current candles • retry pending'
+        return
+    snapshot['scannerVersion']=single.VERSION
     fresh=ready and day==str(end.date()) and '09:30'<=end.strftime('%H:%M')<'15:30' and 0<=lag<300
     dayEvents,dayCharts=intraday.compute(results,rows,day,len(watch),cutoff,fresh,DATA)
     snapshot.update(dayEvents=dayEvents,dayCharts=dayCharts)
@@ -206,13 +237,21 @@ def scan(watch,source):
 
 def worker():
     global status,busy,state,HOOK,delivery
-    watch,source=build_nse_fno_watchlist()
+    while True:
+        try:
+            watch,source=build_nse_fno_watchlist()
+            if watch:break
+            raise ValueError()
+        except Exception as exc:
+            status='Watchlist unavailable • retry in 60s • '+type(exc).__name__
+            time.sleep(60)
     with opening.lock:opening.symbols.update(watch)
     if openfeed.TOKEN:
         opening.source='Upstox'
         threading.Thread(target=openfeed.monitor,args=(watch,),daemon=True).start()
     opening.delivery='Opening alerts disabled'
     threading.Thread(target=speed.monitor,args=(watch,lambda:state),daemon=True).start()
+    retry=0
     last=''
     while True:
         n=clock()
@@ -221,7 +260,8 @@ def worker():
             status='Waiting for today’s NSE session'
         slot=(n-pd.Timedelta(seconds=12)).floor('5min')
         active=n.weekday()<5 and ('08:45'<=slot.strftime('%H:%M')<='15:30' or slot.strftime('%H:%M')=='15:40')
-        if not last or wake.is_set() or (active and last!=str(slot)):
+        overdue=active and '09:30'<=slot.strftime('%H:%M')<='15:30' and not session_view.eligible(state,slot)
+        if not last or wake.is_set() or (active and last!=str(slot)) or (overdue and time.monotonic()>=retry):
             wake.clear()
             busy=True
             last=str(slot)
@@ -235,20 +275,24 @@ def worker():
                     try:delivery=notify.send(HOOK,state,clock,DATA,focused=True)
                     except Exception:delivery='Delivery error'
             except Exception as err:
-                status='Scan failed • saved results only • '+type(err).__name__
+                status='Scan failed • check saved review • '+type(err).__name__
                 print(status,flush=True)
             finally:
+                retry=time.monotonic()+60
                 busy=False
         wake.wait(3)
 
 started=threading.Event()
 start_lock=threading.Lock()
 def ensure_scan():
+    global worker_thread
     with start_lock:
         if not started.is_set():
             link.start(ROOT,display)
             started.set()
-            threading.Thread(target=worker,daemon=True).start()
+        if not worker_thread or not worker_thread.is_alive():
+            worker_thread=threading.Thread(target=worker,daemon=True)
+            worker_thread.start()
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
@@ -260,11 +304,20 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         if self.path=='/automation':
-            return self.reply(json.dumps(dict(version=single.VERSION,discord=bool(HOOK),started=started.is_set(),pid=os.getpid())).encode(),'application/json')
+            return self.reply(json.dumps(dict(diagnostics(clock()),discord=bool(HOOK),started=started.is_set(),pid=os.getpid(),busy=busy)).encode(),'application/json')
         if self.path=='/health':
             self.reply(b'SwingScanner-5017-Unified','text/plain')
         elif self.path=='/presence':
             single.presence(self)
+        elif self.path.startswith('/scalp/'):
+            from urllib.parse import unquote
+            import scalp
+            try:
+                result=scalp.run(unquote(self.path.split('/')[-1]),clock(),self.path.startswith('/scalp/anchored/'))
+                self.reply(json.dumps(result,allow_nan=False).encode(),'application/json')
+            except Exception as err:
+                print('Replay unavailable',type(err).__name__,flush=True)
+                self.send_error(503)
         elif self.path.startswith('/market/'):
             from urllib.parse import unquote
             try:
@@ -280,8 +333,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply((ROOT/'dashboard.html').read_bytes(),'text/html')
         elif self.path.startswith('/candles/'):
             from urllib.parse import unquote
-            local=display()
-            view,role=link.select(local,clock())
+            now=clock()
+            view,role=selected(now)
             parts=self.path.split('/')
             sym=unquote(parts[-1])
             daily_row=next((r for r in view.get('dailyRows',[]) if r['symbol']==sym),None)
@@ -311,26 +364,39 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path=='/opening':
             now=clock()
             op=opening.snapshot(now)
+            op['day']=str(now.date())
             plan=vcpdesk.CURRENT
             ranks=plan.get('dailyRanks',{}) if plan.get('session')==str(now.date()) else {}
             op['rows']=[dict(x,rs=ranks.get(x['symbol'])) for x in op.get('rows',[])]
             return self.reply(json.dumps(op,allow_nan=False).encode(),'application/json')
         elif self.path=='/api':
-            local=display()
-            view,role=link.select(local,clock())
-            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is local else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=("NIFTY + Swing + Intraday · "+delivery if HOOK else delivery))
-            if snapshot.get('fastTime'):
+            now=clock()
+            view,role=selected(now)
+            snapshot=dict({k:v for k,v in view.items() if k not in ('charts','dayCharts')},scannerVersion=single.VERSION,linkStatus=role,prices=speed.quotes(),status=status if view is state or not view.get('bar') else ('Review only' if 'Review only' in role else 'Desktop readings • 1m quotes local'),busy=busy,discord=bool(HOOK),hook=bool(HOOK),delivery=("NIFTY + Swing + Intraday · "+delivery if HOOK else delivery))
+            snapshot.update(diagnostics(now))
+            snapshot['live']=bool(view.get('bar') and now.strftime('%H:%M')<'15:30')
+            if not view.get('bar'):
+                snapshot['status']='Waiting for current session • '+status
+            elif not snapshot['live']:
+                snapshot.update(reviewOnly=True,prices={},status='Session closed • review only')
+            if snapshot.get('fastTime') and snapshot['live']:
                 age=(clock()-pd.Timestamp(snapshot['day']+' '+snapshot['fastTime'],tz=ZONE)).total_seconds()
                 if age>=300:
                     snapshot['dayEvents']=[dict(e,position='Review') if e.get('position')=='Tracking' else e for e in snapshot.get('dayEvents',[])]
                     snapshot['status']='Awaiting next completed scan • last readings only' if busy else 'Previous readings • review only'
             session_view.label(snapshot,clock())
-            snapshot['callLive']=index_signal.current(snapshot,clock())
-            snapshot['signalLog']=signal_log.update(str(clock().date()))
+            snapshot['callLive']=snapshot['live'] and index_signal.current(snapshot,now)
+            snapshot['signalLog']=signal_log.update(str(now.date()))
             snapshot['logError']=signal_log.error
-            snapshot['vcp']=vcpdesk.view(snapshot,clock())
-            snapshot['morning']=speed.morning(snapshot['vcp'],clock())
+            snapshot['vcp']=vcpdesk.view(snapshot,now)
+            snapshot['morning']=speed.morning(snapshot['vcp'],now)
+            if not snapshot['live'] and not snapshot.get('reviewOnly'):
+                snapshot['vcp']=dict(snapshot['vcp'],confirmed=[],watch=[],other=[],review=[],ready=False)
             self.reply(json.dumps(snapshot,default=float).encode(),'application/json')
+        elif self.path=='/review':
+            old=saved
+            self.reply(json.dumps(dict(day=old.get('day'),bar=old.get('bar'),updated=old.get('updated'),
+                events=old.get('dayEvents',[]),lists=old.get('lists',{})),default=float).encode(),'application/json')
         else:
             self.send_error(404)
     def do_POST(self):

@@ -43,7 +43,7 @@ try {
     }
     & $python -c "import SwingScanner, schedule_watch"
     if ($LASTEXITCODE) {throw "Scanner import failed"}
-    & $python -m unittest test_automation test_nifty
+    & $python -m unittest test_automation test_nifty test_release
     if ($LASTEXITCODE) {throw 'Scanner checks failed'}
 } finally {Pop-Location}
 $private=Join-Path $env:LOCALAPPDATA 'SwingScanner'
@@ -57,7 +57,11 @@ if (!$Updating -and !(Test-Path "$Root\paired.flag") -and !(Test-Path $file) -an
     }
     $key.Dispose()
 }
-if (!$Updating -or !(Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue)) {
+$existing=Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
+if ($Updating -and $existing -and $existing.State -ne 'Disabled' -and $existing.Actions[0].WorkingDirectory -eq $Root) {
+    New-Item -ItemType File -Path "$Root\scheduled.flag" -Force | Out-Null
+}
+if (!$Updating -or !$existing) {
 $user=[Security.Principal.WindowsIdentity]::GetCurrent().Name
 $who=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 $action=New-ScheduledTaskAction -Execute $pythonw -Argument ('"{0}\schedule_watch.py"' -f $Root) -WorkingDirectory $Root
@@ -83,7 +87,7 @@ for($i=0;$i -lt 175;$i++){
     Start-Sleep -Seconds 1
     try {
         $info=Invoke-RestMethod 'http://127.0.0.1:5017/automation' -TimeoutSec 2 -DisableKeepAlive
-        if($info.version -eq 'swing-4.9' -and $info.started){
+        if($info.version -eq 'swing-4.9.1' -and $info.started){
             $page=Invoke-WebRequest 'http://127.0.0.1:5017/' -UseBasicParsing -TimeoutSec 4
             if (!$page.Content.Contains('Unified chart sync retry 1')) {throw 'Waiting for current dashboard'}
             Write-Host "Scanner ready. PID $($info.pid). Discord configured = $($info.discord)" -ForegroundColor Green

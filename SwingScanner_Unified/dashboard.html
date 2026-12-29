@@ -4,6 +4,13 @@
 </style><main>
 <header><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#65ebca"/><path d="M6 27L16 16L22 22L34 9M26 9H34V17" stroke="#103444" stroke-width="3" fill="none"/></svg><h1>SwingScanner</h1><span class="tag">NSE F&amp;O · STOCKS</span><span class="grow"></span><button id="openChart">Scanner chart</button><button id="independent" style="color:#65ebca">Any NSE chart</button><button hidden style="display:none" id="discord">Discord</button><button id="scan">Scan now</button></header>
 <div class="info"><strong id="nifty" class="green"></strong> <strong id="indexSide" class="amber"></strong><div class="dim" id="indexReason"></div><div id="status">Connecting…</div><div class="dim" id="feed"></div></div>
+<div id="healthLine" class="dim"></div>
+<details id="past"><summary>Last saved session · review only</summary><div id="pastDate"></div><div class="panel"><table><thead><tr><th>Stock</th><th>Group</th><th>Signal</th><th>IST</th><th>Reference ₹</th></tr></thead><tbody id="pastRows"></tbody></table></div></details>
+<details><summary>5-minute scalp replay · research only</summary>
+<p>Enter NIFTY or an NSE symbol. Uses up to five sessions, with the first for warm-up. Click a result to see the chart.</p>
+<input id="researchSymbol" aria-label="Replay symbol" value="NIFTY"><label><input type="checkbox" id="anchor"> Experimental VWAP from 09:20 IST (excludes first 5m)</label> <button id="runReplay">Run replay</button>
+<p class="dim">Entry at next open. Exit at signal low for BUY or high for SELL if touched, otherwise at the next close. A new opposite breakout is required for reversal. Gross points per unit, before costs and delays. A flat or losing trade counts as a false signal.</p>
+<div id="stats"></div><div class="panel"><table><thead><tr><th>Date</th><th>Signal</th><th>IST</th><th>Ref</th><th>Vol ×</th><th>Entry</th><th>SL</th><th>Exit</th><th>Bar end</th><th>P/L</th><th>Outcome</th></tr></thead><tbody id="trades"></tbody></table></div></details>
 <details id="signalBook"><summary id="logTitle">Today’s signals · Review</summary>
 <div class="dim">Local observations · first seen in each run · opening shows the first per side · change follows signal direction · no orders</div>
 <div class="panel"><table><thead><tr><th>Stock</th><th>Group</th><th>Signal</th><th>Time IST</th><th>Reference ₹</th><th>Latest ₹</th><th>Move %</th><th>Last check</th></tr></thead><tbody id="logRows"></tbody></table></div></details>
@@ -135,7 +142,7 @@ el('window').onchange=render;el('query').oninput=render;window.showBases=x=>{dat
 <button id="back">← Scanner</button><form id="tickerForm" style="display:flex;gap:6px"><input id="ticker" list="nseNames" placeholder="NSE symbol" aria-label="NSE ticker" autocomplete="off" maxlength="36" required style="width:135px;text-transform:uppercase"><button class="on">Load chart</button><datalist id="nseNames"></datalist></form><button id="refreshChart">↻ Refresh</button><button id="previous" title="Previous stock">‹</button>
 <span class="eyebrow" id="universeLabel"></span><select id="symbols" aria-label="Chart symbol"></select><button id="next" title="Next stock">›</button>
 <strong class="quote" id="quote"></strong><span id="delta"></span><span class="grow"></span>
-<button id="m5">5 min · Exits</button><button id="m15" class="on">15 min</button><button id="d1">Daily</button>
+<button id="m1" hidden>1 min</button><button id="m5">5 min · Exits</button><button id="m15" class="on">15 min</button><button id="d1">Daily</button>
 <button id="zoomOut">−</button><button id="zoomIn">+</button><button id="resetChart">Reset</button>
 <a id="tv" target="_blank" rel="noopener">TradingView ↗</a>
 </div>
@@ -296,6 +303,7 @@ async function open(sym,interval=tf,preserve=false,independent=direct,retried=fa
  panel.hidden=false;document.body.style.overflow='hidden';
  rows=fillSymbols($('#symbols'),sym);
  $('#universeLabel').textContent=direct?'Independent · '+sym:'F&O · A–Z · '+$('#symbols').options.length;
+ $('#m1').hidden=!direct;$('#m1').classList.toggle('on',tf==='1m');
  $('#m5').classList.toggle('on',tf==='5m');$('#m15').classList.toggle('on',tf==='15m');$('#d1').classList.toggle('on',tf==='1d');
  $('#tv').href='https://www.tradingview.com/chart/?symbol=NSE%3A'+encodeURIComponent(sym);
  stock=direct?{history:[]}:data.rows.find(r=>r.symbol===sym)||(data.dailyRows||[]).find(r=>r.symbol===sym);marks=direct||tf==='1d'?[]:[...(viewed().long||[]),...(viewed().short||[])].filter(r=>r.symbol===sym).map(r=>({...r,status:r.direction,changed:r.at,reason:r.setup,benchmark:'15m',source:'Scanner'}));
@@ -333,10 +341,23 @@ async function open(sym,interval=tf,preserve=false,independent=direct,retried=fa
   if(seq!==token||panel.hidden)return;
   if(!raw?.length)throw Error('No completed bars for this timeframe.');
   if(!direct&&view==='strict'&&$('#period').value)raw=raw.filter(b=>tf==='1d'?b[0].slice(0,10)<data.day:b[0].slice(0,16)<=viewed().asof);
+  if(direct&&['1m','5m'].includes(tf)){
+    const name=['NIFTY','NIFTY50','^NSEI'].includes(sym)?'NIFTY 50':sym;
+    const sources=(data.signalLog||[]).map(r=>({...r,day:data.serverIST?.slice(0,10)}));
+    if(picked?.symbol===name)sources.push(picked);
+    if(tf==='5m'&&research?.symbol===name)sources.push(...research.trades.map(r=>({...r,symbol:name,group:'Replay'})));
+    const unique=new Map();
+    for(const r of sources){
+      if(r.symbol!==name||(tf==='1m')!==(r.group==='Opening')||!['BUY','SELL'].includes(r.side))continue;
+      unique.set(r.day+r.at+r.side,{day:r.day,changed:r.at,price:r.price,status:r.side,source:r.group});
+    }
+    marks=[...unique.values()];
+  }
   bars=studies(raw);
   const history=new Map((stock.history||[]).map(x=>[x.time,x]));
   for(let b of bars){
-    if(direct||b.day!==data.day)continue;
+    if(direct){b.events=marks.filter(e=>e.day===b.day&&e.changed===b.time);continue}
+    if(b.day!==data.day)continue;
     if(tf==='15m')b.state=history.get(b.time);
     b.events=marks.filter(e=>tf==='1d'||e.changed===b.time);
   }
@@ -353,7 +374,8 @@ async function open(sym,interval=tf,preserve=false,independent=direct,retried=fa
   $('#chartError').hidden=true;slider.max=bars.length-1;
   if(!preserve)width=tf==='15m'?45:55;
   let stop=old?bars.findIndex(b=>b.dt===old):-1;
-  seek(stop<0?bars.length-1:stop);
+  const target=direct&&!preserve&&picked?.symbol===sym&&picked.tf===tf?bars.findIndex(b=>b.day===picked.day&&b.time===picked.at):-1;
+  seek(target>=0?target:stop<0?bars.length-1:stop);
  }catch(err){if(seq===token)$('#chartError').textContent=err.message}
 }
 function seek(i){if(!bars.length)return;end=Math.max(0,Math.min(bars.length-1,i));slider.value=end;$('#transition').value=String(end);point=-1;render()}
@@ -377,7 +399,7 @@ function inspect(i){
  tag('Trend · '+ymd(b));
  let title=put(sidebar,'h2',direct?symbol:state?.strength||(tf==='5m'?'Intraday · 5m':tf==='1d'?'Daily context':'Prior session'));
  title.style.color=tone[state?.strength]||'#c5d9ec';
- put(sidebar,'div',direct?'Independent chart · Yahoo NSE · Data may be delayed. No scanner signals.':state?.why||(tf==='1d'?'Daily EMA5 and EMA9 show the pullback zone. Intraday timing uses the previous completed session.':tf==='5m'?'Intraday stock signals. SELL is bearish. Exit details are separate.':'Scanner strength is shown on the selected session’s 15-minute candles.'),'sub');
+ put(sidebar,'div',direct?'Independent chart · markers are historical references only.':state?.why||(tf==='1d'?'Daily EMA5 and EMA9 show the pullback zone. Intraday timing uses the previous completed session.':tf==='5m'?'Intraday stock signals. SELL is bearish. Exit details are separate.':'Scanner strength is shown on the selected session’s 15-minute candles.'),'sub');
  let known=marks.filter(e=>e.day<b.day||(e.day===b.day&&(tf==='1d'||e.changed<=b.time)));
  let entry=known.at(-1)?.benchmark?known.at(-1):known.find(e=>!e.benchmark&&e.status==='BUY'),last=known.at(-1);
  let ref=personal[symbol];
@@ -385,6 +407,7 @@ function inspect(i){
  if(tf==='5m'){delete info['VWAP hold'];info['Relative strength']=fmt(entry?.rs,1);info['5m vol at signal']=fmt(entry?.volume)+'×'}
  if(ref){info['My reference']=fmt(ref);info['Vs reference']=pct(100*(b.c/ref-1))}
  if(direct){
+   for(const e of b.events||[])tag(e.source+' · '+e.status+' '+e.changed+' IST · '+fmt(e.price));
    facts({'Close':fmt(b.c),'VWAP':fmt(b.vw),'EMA 5 / 9':fmt(b.e5)+' / '+fmt(b.e9),'EMA 23':fmt(b.e23),'Volume':qty(b.v)});
  }else{
  facts(info);tag('Scanner · '+data.day);
@@ -480,7 +503,7 @@ function render(){
 }
 $('#symbols').onchange=e=>open(e.target.value);$('#back').onclick=close;
 $('#previous').onclick=()=>rotate(-1);$('#next').onclick=()=>rotate(1);
-$('#m5').onclick=()=>open(symbol,'5m');$('#m15').onclick=()=>open(symbol,'15m');$('#d1').onclick=()=>open(symbol,'1d');
+$('#m1').onclick=()=>open(symbol,'1m');$('#m5').onclick=()=>open(symbol,'5m');$('#m15').onclick=()=>open(symbol,'15m');$('#d1').onclick=()=>open(symbol,'1d');
 $('#zoomIn').onclick=()=>zoom(-10);$('#zoomOut').onclick=()=>zoom(10);
 $('#resetChart').onclick=()=>{width=tf==='15m'?45:55;seek(bars.length-1)};
 $('#stepBack').onclick=()=>seek(end-1);$('#stepForward').onclick=()=>seek(end+1);$('#latest').onclick=()=>seek(bars.length-1);
@@ -502,15 +525,55 @@ $('#tickerForm').onsubmit=e=>{
 };
 $('#refreshChart').onclick=()=>open(symbol,tf,true);
 setInterval(()=>{if(!panel.hidden&&direct&&!document.hidden&&end>=bars.length-1)open(symbol,tf,true)},60000);
-return {open:(sym,t)=>open(sym,t,false,false),independentMorning:s=>open(s,'5m',false,true),independent:()=>open(localStorage.getItem('chartTicker')||'NIFTY','15m',false,true),refresh:()=>{if(direct)return;if(!panel.hidden&&version!==data.updated)open(symbol,tf,true);else if(!panel.hidden)render()}}
+return {open:(sym,t)=>open(sym,t,false,false),reference:(r,t)=>{picked={...r,tf:t};return open(r.symbol,t,false,true)},independentMorning:s=>open(s,'5m',false,true),independent:()=>open(localStorage.getItem('chartTicker')||'NIFTY','15m',false,true),refresh:()=>{if(direct)return;if(!panel.hidden&&version!==data.updated)open(symbol,tf,true);else if(!panel.hidden)render()}}
 })();
 
 $('#openChart').onclick=()=>selected?charts.open(selected,mode||view==='watch'||$('#period').value?'15m':'1d'):charts.independent();
 $('#independent').onclick=charts.independent;
+let picked=null,research=null,requestId=0;
+$('#past').ontoggle=async()=>{
+ if(!$('#past').open)return;
+ const rows=$('#pastRows');rows.replaceChildren();
+ try{
+  const s=await(await fetch('/review')).json();
+  $('#pastDate').textContent=s.updated?'Review only · '+s.day+' · '+s.bar+' IST':'No saved session';
+  for(const [group,items] of Object.entries({Intraday:s.events,Swing:s.lists.swing,BUY:s.lists.long,SELL:s.lists.short})){
+   for(const r of items||[]){
+    const tr=rows.insertRow();
+    for(const v of [r.symbol,group,r.status||r.direction,r.changed||r.at,r.price])tr.insertCell().textContent=v??'—';
+   }
+  }
+ }catch{$('#pastDate').textContent='Saved review unavailable'}
+};
+$('#runReplay').onclick=async()=>{
+ const btn=$('#runReplay'),stats=$('#stats'),rows=$('#trades');
+ btn.disabled=true;rows.replaceChildren();research=null;stats.textContent='Checking completed candles…';
+ try{
+  const res=await fetch('/scalp/'+($('#anchor').checked?'anchored/':'')+encodeURIComponent($('#researchSymbol').value.trim()),{signal:AbortSignal.timeout(60000)});
+  if(!res.ok)throw Error();
+  const s=research=await res.json();
+  stats.textContent=(s.anchor?'09:20 VWAP experiment · ':'Strict session VWAP · ')+s.symbol+' · through '+s.asof+' IST · '+s.checked+' checks · '+s.missing+' incomplete (check opening volume) · '+s.filled+' trades · '+s.false+' false · gross '+s.gross+' points · positive trades '+(s.rate==null?'unavailable':s.rate+'%')+' · historical sample only';
+  for(const r of [...s.trades].reverse()){
+   const tr=rows.insertRow();
+   for(const v of [r.day,r.side,r.at,r.price,r.volume,r.entry,r.stop,r.exit,r.until,r.pnl,r.outcome])tr.insertCell().textContent=typeof v==='number'?v.toFixed(2):v??'—';
+   tr.style.cursor='pointer';tr.onclick=()=>charts.reference({...r,symbol:s.symbol,group:'Replay'},'5m');
+  }
+ }catch{stats.textContent='Replay unavailable · check symbol, candles and connection'}
+ finally{btn.disabled=false}
+};
+function expire(message){
+ data={rows:[]};window.showBases(data);draw();
+ $('#indexSide').textContent='';$('#nifty').textContent='';$('#indexReason').textContent='';
+ $('#logRows').replaceChildren();$('#logTitle').textContent='Signal history pending';
+ $('#feed').textContent='';$('#healthLine').textContent='';$('#status').textContent=message;
+}
 async function update(path='api',chartSync=false){
+const id=++requestId;
 try{if(path!=='api'){let r=await fetch('/'+path,{method:'POST',headers:{'X-Local':'1'}});if(!r.ok)throw Error();return update()}
-const incoming=await(await fetch('/api',{cache:'no-store'})).json();
-if(chartSync&&!chartSync())return;
+const incoming=await(await fetch('/api',{cache:'no-store',signal:AbortSignal.timeout(9000)})).json();
+if(id!==requestId||chartSync&&!chartSync())return;
+if(incoming.version!=='swing-4.9.1')throw Error();
+if(incoming.serverIST.slice(0,10)!==new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'}))return expire('Trading date changed · checking local clock');
 data=incoming;window.showBases(data);
 $('#nifty').textContent=(data.reviewOnly?'Saved NIFTY 50 · ':'NIFTY 50 spot · ')+(data.nifty||'Unavailable');let latest=Object.values(data.prices||{}).filter(q=>!q.stale);
 const n=data.niftyCall||{}, badge=$('#indexSide');
@@ -525,6 +588,7 @@ for(const r of [...log].sort((a,b)=>b.at.localeCompare(a.at))){
  const q=data.prices?.[r.symbol], last=q&&!q.stale&&q.at>=r.at?q.value:null;
  const move=last?((last/r.price-1)*(r.side==='SELL'?-100:100)).toFixed(2):'—';
  const tr=body.insertRow();
+ tr.style.cursor='pointer';tr.onclick=()=>charts.reference({...r,day:incoming.serverIST.slice(0,10)},r.group==='Opening'?'1m':'5m');
  const active=r.group==='NIFTY'?live&&n.side===r.side&&n.at===r.seen:
     r.group!=='Opening'&&data.callLive&&r.seen===data.bar;
  const state=r.end?'Ended '+r.end:active?(Number(move)<0?'Weakened':'Active'):'Review';
@@ -535,12 +599,14 @@ if(ix&&!ix.stale)$('#nifty').textContent+=' • 1m ₹'+ix.value+' at '+ix.at;
 $('#status').textContent=data.reviewOnly||!data.bar?data.status:'1m current '+latest.length+' incl. index • 5m '+(data.fastTime||'pending')+' ('+(data.fastCoverage||0)+'/'+(data.total||'—')+') • '+data.status;
 $('#feed').textContent=data.bar?data.day+' · 15m close '+data.bar+' IST · scanned '+(data.updated||'—')+' IST · '+(data.source||'NSE')+' · Discord '+data.delivery:'Waiting for a completed scan';
 $('#feed').textContent+=' · Dashboard refreshed '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})+' IST · every 60s';
+const a=data.lastAttempt||{};
+$('#healthLine').textContent=[data.version,data.workerAlive?'Worker running':'Worker inactive',data.linkStatus,data.peerVersion,'Expected 5m / 15m '+(data.expected5||'—')+' / '+(data.expected15||'—'),'Local candles '+(a.latest5||'—')+' / '+(a.latest15||'—'),'5m current '+(a.current5??'—')+'/'+(a.total||'—'),'Last local success '+(data.lastSuccessfulScan||'—')+' IST'].filter(Boolean).join(' · ');
 $('#scan').disabled=data.busy;$('#discord').disabled=!data.hook;$('#discord').textContent='Discord '+(!data.hook?'· no webhook':data.discord?'ON':'OFF');
 $('#missing').textContent='Excluded stocks ('+Object.keys(data.errors||{}).length+')';
 $('#issues').textContent=Object.entries(data.errors||{}).map(x=>x.join(' — ')).join('\n');draw();if(!chartSync)charts.refresh()
-}catch(e){$('#indexSide').textContent=' · WAIT';$('#indexSide').className='amber';$('#indexReason').textContent='Feed unavailable';
+}catch(e){if(id!==requestId)return;expire('Connection failed');$('#indexSide').textContent=' · WAIT';$('#indexSide').className='amber';$('#indexReason').textContent='Feed unavailable';
 for(const row of $('#logRows').rows)if(!row.cells[7].textContent.startsWith('Ended'))row.cells[7].textContent='Review';
-$('#status').textContent='Connection failed · saved rows may be stale';}}
+$('#status').textContent='Connection failed · live rows cleared';}}
 $('#scan').onclick=()=>update('scan');$('#discord').onclick=()=>update('discord');$('#q').oninput=draw;
 $('#period').onchange=draw;
 for(const id of ['watch','strict','session'])$('#'+id).onclick=()=>{view=id;mode=id==='session'?1:0;$('#q').value='';draw()};
@@ -558,7 +624,7 @@ $('#stopService').onclick=async()=>{
  try{
  const res=await fetch('/stop',{method:'POST',headers:{'X-Local':'1'}});
  if(!res.ok)throw Error();
- stopped=true;
+ stopped=true;requestId++;expire('Scanner stopped');$('#momentum').hidden=true;
  $('#status').textContent='Scanner stopped • Start.vbs restarts it';
  $('#scan').disabled=true;$('#discord').disabled=true
  }catch(e){$('#status').textContent='Could not confirm shutdown'}
@@ -573,6 +639,12 @@ if(location.pathname==='/chart')charts.independent();else update();
  setInterval(()=>{
  const clock=new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
  const cut=clock.slice(0,3)+String(Math.floor(Number(clock.slice(3))/5)*5).padStart(2,'0');
+ const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'});
+ if(stopped)return;
+ if(data.serverIST&&(data.serverIST.slice(0,10)!==day||data.live&&(cut!==data.fastTime||clock>='15:30'))){
+   expire('Awaiting current candles');if(!stopped)update();
+ }
+ if(latest.day&&(latest.day!==day||latest.at&&latest.at!==new Date(Date.now()-10000).toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}))){latest={};drawOpen()}
  if(data.callLive&&data?.niftyCall?.side&&cut!==data.niftyCall.at){
    $('#indexSide').textContent=' · WAIT';$('#indexSide').className='amber';
    $('#indexReason').textContent='Previous close · awaiting a fresh scan';
@@ -581,7 +653,7 @@ if(location.pathname==='/chart')charts.independent();else update();
 },1000);
  let latest={},busy=false;
  function drawOpen(){
-   panel.hidden=!latest.active;body.replaceChildren();
+   panel.hidden=stopped||!latest.active;body.replaceChildren();
    if(panel.hidden)return;
    const watch=latest.rows.length;
    side.options[3].textContent='O=L / O=H watch ('+watch+')';
@@ -589,7 +661,9 @@ if(location.pathname==='/chart')charts.independent();else update();
    status.textContent=latest.error?'Feed unavailable · signals cleared':!latest.at?'Waiting for the first completed minute':(latest.source||'')+' '+latest.at+' IST · '+(latest.received??latest.checked)+'/'+latest.total+' assessed · '+rows.length+' shown'+(latest.missing?' · '+latest.missing+' missing volume data → see watch':'')+(latest.checked<latest.total*.8?' · Partial coverage':'')+(latest.note?' · '+latest.note:'')+' · Opening alerts disabled';
    for(const x of rows){
      const tr=body.insertRow(),a=document.createElement('a');
-     a.href='https://www.tradingview.com/chart/?symbol=NSE%3A'+encodeURIComponent(x.symbol)+'&interval=1';a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.symbol;tr.insertCell().append(a);
+     a.href='#chart';a.textContent=x.symbol;tr.insertCell().append(a);
+     const ref={...x,day:latest.day,group:'Opening'};
+     a.onclick=e=>{e.preventDefault();charts.reference(ref,'1m')};
      for(const key of ['side','at','price','rule','opening','vwap','volume','change','rs','reason']){
        const cell=tr.insertCell();cell.textContent=typeof x[key]==='number'?x[key].toFixed(2):(x[key]??'—');
        if(key==='side'&&x.side!=='Watch')cell.style.color=x.side==='BUY'?'#65ebca':'#ff8899';
@@ -609,6 +683,6 @@ if(location.pathname==='/chart')charts.independent();else update();
  }
  side.onchange=drawOpen;tick();setInterval(tick,10000);
 })();
-setInterval(()=>{if(!stopped&&location.pathname==='/'&&(!data.vcp?.asof||data.vcp?.progress))update()},10000);
-setInterval(()=>{if(!stopped&&location.pathname==='/'&&data.vcp?.asof&&!data.vcp?.progress)update()},60000)
+setInterval(()=>{if(!stopped&&location.pathname==='/'&&(!data.vcp?.asof||data.vcp?.progress||!data.bar))update()},10000);
+setInterval(()=>{if(!stopped&&location.pathname==='/'&&data.bar&&data.vcp?.asof&&!data.vcp?.progress)update()},60000)
 </script></html>

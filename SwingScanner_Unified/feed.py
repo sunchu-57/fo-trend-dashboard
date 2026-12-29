@@ -60,7 +60,7 @@ def recover(watch,results,errors,now):
     def complete(b):
         if b is None:return False
         a=b.loc[start:end]
-        return a.index.equals(slots) and a.valid.all() and a.warm.all() and a.norm.notna().all()
+        return pd.Timestamp((b.attrs.get('last5') or {}).get('stamp'))==min(now.floor('5min'),now.normalize()+pd.Timedelta('15h30min')) and a.index.equals(slots) and a.valid.all() and a.warm.all() and a.norm.notna().all()
     pending=[s for s in watch if not complete(results.get(s))]
     pending.sort(key=lambda s:_retry_order.get(s,0))
     def retry(s):
