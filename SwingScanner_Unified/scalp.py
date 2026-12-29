@@ -76,4 +76,15 @@ def run(symbol,now,anchor=False):
     if not index and not re.fullmatch(r'[A-Z0-9][A-Z0-9&.-]{0,29}',name):raise ValueError()
     spot=feed.fetch('^NSEI' if index else name+'.NS')
     proxy=feed.fetch('NIFTYBEES.NS') if index else spot
-    return dict(replay(spot,proxy,now,anchor),symbol='NIFTY 50' if index else name)
+    import hold_test
+    result=dict(replay(spot,proxy,now,anchor),symbol='NIFTY 50' if index else name)
+    if result['trades']:
+        try:
+            minute=feed.fetch('^NSEI' if index else name+'.NS',minute=True)
+            for row in result['trades']:
+                row['comparison']=hold_test.compare(row,spot,minute,now)
+            result['hold']=hold_test.summary(result['trades'])
+        except Exception as exc:
+            result['holdError']='One-minute comparison unavailable'
+            print('Minute comparison failed',type(exc).__name__,flush=True)
+    return result

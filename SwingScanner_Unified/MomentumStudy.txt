@@ -1,0 +1,126 @@
+SwingScanner | Five-minute continuation study | 29 December 2026
+Paper research branch only. Live rules and alerts are unchanged.
+
+Yahoo Finance 1m and 5m data for NIFTY spot and 15 NSE shares. NIFTYBEES supplies index volume. Two five-session windows use 16 and 22 December as warm-up. Test dates are 17, 18, 21, 22, 23, 24, 28 and 29 December. Experimental VWAP starts at 09:20 due to missing opening volume. The 4.9.1 replay supplies each candidate. One SUNPHARMA 15:25 observation lacked six minutes before close and was excluded from every comparison.
+
+Each test measures five minutes from its own entry. All entries assume fills at the following 1m open, with zero execution delay, spread, fees or slippage. Use the signal candle extreme as stop. Gap exits use the adverse opening price. The exit time for a stop is the end of the minute containing the stop. Gross basis points use the entry as denominator. 100 bp equals 1%. These are equal-weight observations, not portfolio returns.
+
+Approach                 Trades    Held    Positive    Mean gross bp
+Immediate                  109      82        48          -0.375
+Before entry                78      62        36          +0.008
+Wait one minute             47      39        24          +1.166
+
+The level is the high of the previous 5m bar for BUY or the low for SELL. Held means no breach for five minutes after entry. Before entry requires the last two minute closes of the signal bar to advance beyond the level in the same direction. Wait one minute requires the entire first subsequent minute to hold the level and close beyond the signal close in that direction. Then enter at the following open. No forward returns enter either decision.
+
+Waiting removed 43 nonpositive immediate trades and 19 profitable ones. The delayed entries were positive in 9 of 23 cases in the earlier period and 15 of 24 in the later period. Without MARUTI their average was -0.139 bp. Only three NIFTY observations passed. These exploratory results are sensitive to the stock mix and trading costs and cannot establish a reliable live edge.
+
+Date       IST   Symbol       Side   Level      Stop   Early   Immediate bp   Wait IST    Entry      Exit     End   Wait bp  Held  Exit reason
+2026-12-17 09:50 RELIANCE     SELL  1237.70   1238.50   True        12.96       09:51    1233.90    1231.50   09:56    19.45  True  Five-minute close
+2026-12-17 11:30 KOTAKBANK    SELL   516.45    516.80   True         3.88       Filtered
+2026-12-17 13:05 ITC          BUY    296.45    296.20   False        0.00       Filtered
+2026-12-17 13:05 TCS          SELL  2532.50   2534.30   True       -18.24       13:06    2520.70    2527.20   13:11   -25.79  True  Five-minute close
+2026-12-17 13:30 INFY         SELL  1108.20   1108.30   True        30.74       13:31    1105.80    1103.00   13:36    25.32  True  Five-minute close
+2026-12-17 13:35 INFY         SELL  1105.60   1106.00   False       -5.44       Filtered
+2026-12-17 13:45 ITC          BUY    298.15    298.05   False      -10.02       Filtered
+2026-12-17 14:15 ICICIBANK    BUY   1655.30   1652.70   False       -4.83       Filtered
+2026-12-17 14:35 ITC          BUY    300.75    300.30   False       58.02       Filtered
+2026-12-17 14:40 ITC          BUY    301.50    301.15   False       -9.89       Filtered
+2026-12-17 14:45 TCS          SELL  2491.30   2495.50   False       -4.82       Filtered
+2026-12-18 10:25 TATASTEEL    BUY    162.36    162.26   True       -17.20       Filtered
+2026-12-18 10:30 SUNPHARMA    BUY   2119.70   2115.50   True        -5.18       Filtered
+2026-12-18 10:40 LT           BUY   4321.30   4321.30   True        34.38       10:41    4337.90    4352.90   10:46    34.58  True  Five-minute close
+2026-12-18 10:45 LT           BUY   4334.50   4332.70   True        -6.21       10:46    4352.10    4350.30   10:51    -4.14  True  Five-minute close
+2026-12-18 11:00 SUNPHARMA    BUY   2129.30   2126.20   True       -15.87       11:01    2145.10    2136.90   11:06   -38.23  True  Five-minute close
+2026-12-18 11:50 SBIN         BUY   1102.30   1099.80   False      -36.24       Filtered
+2026-12-18 12:25 SUNPHARMA    BUY   2161.80   2161.30   True       -33.60       12:26    2174.00    2166.40   12:31   -34.96  True  Five-minute close
+2026-12-18 13:00 HDFCBANK     BUY    879.50    879.00   True       -13.63       Filtered
+2026-12-18 13:00 KOTAKBANK    BUY    525.00    524.95   False       11.40       Filtered
+2026-12-18 13:30 INFY         SELL  1100.50   1101.00   False        1.82       Filtered
+2026-12-18 14:00 HINDALCO     BUY    934.90    934.80   True        -4.28       14:01     936.10     935.15   14:06   -10.15  True  Five-minute close
+2026-12-18 14:25 HINDALCO     BUY    937.50    937.05   False       15.99       Filtered
+2026-12-18 14:55 ICICIBANK    SELL  1646.10   1647.00   True        -6.08       Filtered
+2026-12-18 15:05 HDFCBANK     BUY    882.00    881.30   True       -13.60       15:06     882.55     881.30   15:10   -14.16  False Stop touched
+2026-12-18 15:05 SUNPHARMA    BUY   2165.20   2162.20   True         5.99       15:06    2171.90    2171.50   15:11    -1.84  True  Five-minute close
+2026-12-18 15:10 SBIN         BUY   1100.10   1099.40   True        14.50       15:11    1103.80    1105.80   15:16    18.12  True  Five-minute close
+2026-12-21 11:10 ITC          SELL   301.60    301.75   True        -4.98       Filtered
+2026-12-21 12:25 KOTAKBANK    SELL   519.95    520.45   True        -4.82       Filtered
+2026-12-21 13:00 RELIANCE     SELL  1235.00   1235.60   False       -6.48       13:01    1233.90    1234.90   13:06    -8.10  False Five-minute close
+2026-12-21 14:15 SBIN         SELL  1089.20   1089.70   True        34.97       14:16    1086.00    1082.10   14:21    35.91  True  Five-minute close
+2026-12-21 14:20 SBIN         SELL  1086.70   1087.00   True        26.77       14:21    1082.50    1080.00   14:26    23.09  True  Five-minute close
+2026-12-21 14:25 RELIANCE     SELL  1232.80   1233.50   True        11.37       14:26    1230.80    1231.10   14:31    -2.44  True  Five-minute close
+2026-12-21 14:25 SBIN         SELL  1083.00   1083.80   True        13.88       14:26    1080.00    1080.00   14:31    -0.00  True  Five-minute close
+2026-12-21 14:30 TATASTEEL    SELL   161.19    161.34   False      -10.57       Filtered
+2026-12-21 15:15 TATASTEEL    SELL   160.51    160.63   True         9.35       15:16     160.41     160.40   15:21     0.62  True  Five-minute close
+2026-12-21 15:20 SBIN         SELL  1080.70   1081.50   False       -9.27       Filtered
+2026-12-22 11:20 NIFTY        SELL 25412.65  25421.95   True        -4.53       11:21   25397.00   25408.05   11:26    -4.35  True  Five-minute close
+2026-12-22 11:50 BHARTIARTL   SELL  1977.10   1981.10   True        -3.04       11:51    1975.50    1977.00   11:56    -7.59  False Five-minute close
+2026-12-22 11:50 SBIN         SELL  1073.00   1074.10   True        -3.73       Filtered
+2026-12-22 12:05 NIFTY        SELL 25369.45  25373.25   True        -0.89       Filtered
+2026-12-22 12:35 AXISBANK     SELL  1380.10   1380.40   True        -7.98       Filtered
+2026-12-22 12:35 HINDALCO     SELL   915.10    915.05   False      -13.68       Filtered
+2026-12-22 12:35 NIFTY        SELL 25312.45  25315.75   True         4.05       12:36   25287.25   25261.00   12:41    10.38  True  Five-minute close
+2026-12-22 13:10 LT           SELL  4247.70   4248.30   True         2.60       13:11    4235.00    4239.90   13:16   -11.57  True  Five-minute close
+2026-12-22 14:30 SUNPHARMA    BUY   2141.00   2140.20   True        12.59       14:31    2145.30    2148.50   14:36    14.92  True  Five-minute close
+2026-12-22 14:45 SBIN         BUY   1080.00   1079.60   True        -7.39       Filtered
+2026-12-22 15:05 TCS          BUY   2515.00   2514.10   True         0.79       Filtered
+2026-12-22 15:15 SUNPHARMA    BUY   2149.00   2147.70   True        -6.96       15:16    2154.20    2153.10   15:21    -5.11  True  Five-minute close
+2026-12-23 10:15 INFY         SELL  1107.10   1107.80   False      -14.48       Filtered
+2026-12-23 10:20 MARUTI       SELL 13448.00  13454.00   True        49.97       10:21   13393.00   13334.00   10:26    44.05  True  Five-minute close
+2026-12-23 10:25 MARUTI       SELL 13400.00  13407.00   True         6.75       10:26   13334.00   13325.00   10:31     6.75  True  Five-minute close
+2026-12-23 11:05 INFY         SELL  1104.00   1104.60   False       -5.45       Filtered
+2026-12-23 14:20 HDFCBANK     BUY    862.80    861.55   True        -6.94       14:21     865.30     864.95   14:26    -4.04  True  Five-minute close
+2026-12-23 14:20 ITC          BUY    304.35    304.30   True       -24.59       14:21     305.40     304.30   14:25   -36.02  False Stop touched
+2026-12-23 14:20 NIFTY        BUY  25462.60  25456.75   False        3.59       14:21   25495.80   25515.10   14:26     7.57  True  Five-minute close
+2026-12-23 14:20 RELIANCE     BUY   1229.60   1229.40   False       -0.81       14:21    1230.90    1231.40   14:26     4.06  True  Five-minute close
+2026-12-23 14:25 ICICIBANK    BUY   1636.10   1634.50   True        -1.22       14:26    1640.70    1637.30   14:31   -20.72  True  Five-minute close
+2026-12-23 14:30 ITC          BUY    305.50    304.85   False      -21.28       Filtered
+2026-12-23 14:30 SBIN         BUY   1089.10   1088.40   True       -13.75       Filtered
+2026-12-23 15:15 TATASTEEL    SELL   159.32    159.39   True        -0.63       Filtered
+2026-12-24 11:30 HINDALCO     BUY    919.50    919.40   True        -2.17       11:31     922.10     922.50   11:36     4.34  True  Five-minute close
+2026-12-24 11:30 INFY         SELL  1093.70   1094.10   True        38.50       11:31    1089.20    1086.40   11:36    25.71  True  Five-minute close
+2026-12-24 11:35 INFY         SELL  1090.60   1091.20   True        20.24       11:36    1086.50    1084.50   11:41    18.41  True  Five-minute close
+2026-12-24 11:40 INFY         SELL  1086.20   1087.40   True        -4.61       Filtered
+2026-12-24 11:40 TCS          SELL  2479.10   2481.50   True         9.29       11:41    2473.40    2473.40   11:46    -0.00  True  Five-minute close
+2026-12-24 11:45 ITC          SELL   298.25    298.50   False       -6.71       Filtered
+2026-12-24 11:55 INFY         SELL  1084.10   1085.90   True       -10.18       Filtered
+2026-12-24 11:55 TCS          SELL  2472.50   2475.10   True         2.44       Filtered
+2026-12-24 12:45 HDFCBANK     BUY    860.45    860.00   True         1.74       12:46     861.95     860.40   12:51   -17.98  False Five-minute close
+2026-12-24 13:00 ICICIBANK    BUY   1631.00   1630.80   False       -4.28       13:01    1635.90    1634.30   13:06    -9.78  True  Five-minute close
+2026-12-24 13:35 ITC          SELL   297.85    297.95   False        1.68       Filtered
+2026-12-24 14:00 ITC          SELL   297.05    297.20   True        -5.06       Filtered
+2026-12-24 14:25 TATASTEEL    SELL   158.42    158.49   True         3.79       14:26     158.14     158.01   14:31     8.22  True  Five-minute close
+2026-12-24 14:50 INFY         SELL  1083.80   1084.40   True         1.85       14:51    1082.50    1084.40   14:56   -17.55  False Stop touched
+2026-12-28 11:00 ICICIBANK    BUY   1643.00   1640.00   True        -4.87       Filtered
+2026-12-28 12:15 INFY         SELL  1082.70   1083.80   True       -11.09       Filtered
+2026-12-28 12:35 HINDALCO     BUY    915.45    914.30   True       -16.36       Filtered
+2026-12-28 12:50 LT           BUY   4235.20   4233.00   False        3.06       Filtered
+2026-12-28 13:35 SBIN         BUY   1096.80   1096.00   False      -10.02       Filtered
+2026-12-28 14:35 ICICIBANK    BUY   1645.80   1644.70   True        -1.21       14:36    1646.80    1647.00   14:41     1.21  False Five-minute close
+2026-12-28 14:45 AXISBANK     BUY   1392.30   1391.70   True       -24.34       Filtered
+2026-12-28 14:45 KOTAKBANK    BUY    515.45    515.15   False        1.94       Filtered
+2026-12-28 14:45 SBIN         BUY   1097.80   1097.10   True        -9.10       Filtered
+2026-12-28 15:15 AXISBANK     BUY   1393.90   1392.10   True        -7.17       15:16    1394.80    1393.70   15:21    -7.89  False Five-minute close
+2026-12-29 09:50 TATASTEEL    BUY    158.30    158.28   True       -33.36       Filtered
+2026-12-29 11:05 RELIANCE     SELL  1220.20   1221.40   False        2.46       Filtered
+2026-12-29 11:10 SBIN         SELL  1088.70   1089.00   True       -14.71       Filtered
+2026-12-29 11:10 SUNPHARMA    BUY   2167.10   2162.50   True         3.68       11:11    2171.40    2173.90   11:16    11.51  True  Five-minute close
+2026-12-29 11:20 SBIN         SELL  1087.40   1088.70   False       14.72       Filtered
+2026-12-29 11:25 HINDALCO     SELL   911.50    911.75   True        -0.00       Filtered
+2026-12-29 11:30 BHARTIARTL   SELL  1943.80   1945.30   True         7.21       Filtered
+2026-12-29 11:40 HINDALCO     SELL   908.75    909.00   True         5.51       11:41     907.50     907.15   11:46     3.86  True  Five-minute close
+2026-12-29 12:10 HDFCBANK     SELL   850.35    851.00   True         7.07       Filtered
+2026-12-29 12:20 HDFCBANK     SELL   848.25    848.55   True         5.31       12:21     847.10     847.15   12:26    -0.59  True  Five-minute close
+2026-12-29 12:25 BHARTIARTL   SELL  1931.80   1933.40   True         4.14       12:26    1930.50    1929.80   12:31     3.63  True  Five-minute close
+2026-12-29 12:25 RELIANCE     SELL  1215.30   1216.00   True         0.82       Filtered
+2026-12-29 12:30 INFY         SELL  1081.50   1082.00   False      -11.11       Filtered
+2026-12-29 12:55 INFY         SELL  1080.40   1081.30   True        -0.00       Filtered
+2026-12-29 13:40 MARUTI       SELL 13064.00  13070.00   False       21.44       Filtered
+2026-12-29 13:45 MARUTI       SELL 13055.00  13060.00   True        13.81       13:46   13026.00   13018.00   13:51     6.14  True  Five-minute close
+2026-12-29 14:15 TCS          SELL  2461.20   2462.30   True        11.80       14:16    2457.10    2455.60   14:21     6.10  True  Five-minute close
+2026-12-29 14:20 INFY         SELL  1080.10   1080.70   True         2.78       Filtered
+2026-12-29 14:20 MARUTI       SELL 13000.00  13002.00   True         2.32       14:21   12952.00   12947.00   14:26     3.86  True  Five-minute close
+2026-12-29 14:35 TATASTEEL    SELL   157.46    157.56   True       -28.64       Filtered
+2026-12-29 14:45 HINDALCO     SELL   903.50    904.60   True         4.99       Filtered
+2026-12-29 15:00 LT           SELL  4174.90   4179.10   True       -13.19       Filtered
+2026-12-29 15:05 AXISBANK     SELL  1389.20   1390.50   True       -10.80       Filtered
+2026-12-29 15:20 MARUTI       SELL 12921.00  12930.00   False        7.75       Filtered

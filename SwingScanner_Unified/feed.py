@@ -4,15 +4,16 @@ from urllib.parse import quote
 import requests,pandas as pd
 from quality import features,ZONE
 
-def fetch(ticker,alternate=False):
+def fetch(ticker,alternate=False,*,minute=False):
     host='query2' if alternate else 'query1'
-    url=f'https://{host}.finance.yahoo.com/v8/finance/chart/'+quote(ticker,safe='')+'?range=5d&interval=5m'
+    url=f'https://{host}.finance.yahoo.com/v8/finance/chart/'+quote(ticker,safe='')+'?range=5d&interval='+('1m' if minute else '5m')
     res=requests.get(url,headers={'User-Agent':'Mozilla/5.0'},timeout=5 if alternate else 12)
     res.raise_for_status()
     a=res.json()['chart']['result'][0]
     if a['meta']['symbol']!=ticker:raise ValueError('Symbol mismatch')
     ix=pd.to_datetime(a['timestamp'],unit='s',utc=True).tz_convert(ZONE)
     f=pd.DataFrame(a['indicators']['quote'][0],index=ix).rename(columns=str.title)
+    if minute:return f[ix.second==0].sort_index()
     return f[(ix.minute%5==0)&(ix.second==0)]
 
 def download(watch,now):
